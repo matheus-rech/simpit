@@ -18,6 +18,12 @@ NeuroSim utilizes a React frontend with TypeScript, leveraging `@react-three/fib
 
 The application features an AI coaching system, "Dr. Sarah Chen," powered by OpenAI GPT-5, providing real-time contextual feedback, anatomical warnings, and clinical learning points. Educational overlays display anatomical zones, danger levels, structure labels, and clinical pearls. A neuronavigation panel provides live 3D distances to critical structures like the ICA and CN VI.
 
+**Calibration System:**
+-   **Three-Point Spatial Calibration:** Maps physical hand movements to virtual endoscope control using Near (~20cm), Far (~60cm), and Center positions.
+-   **Wizard Mode:** Guided 30-sample collection per position (~3 seconds each) with step-by-step progression.
+-   **Hotkey Mode:** Instant capture using N (near), F (far), C (center) keys for experienced users.
+-   **Per-Step Completion:** Each calibration point (nearSet/farSet/centerSet) tracks independently, allowing flexible calibration workflows.
+
 A comprehensive MWCS Metrics System tracks fellowship-level performance telemetry, including `TimeNearICA`, `WallStressIntegral`, `BleedingControlLatency`, and `DopplerUsage`, providing detailed scoring and grading (Fellowship Level, Competent, Needs Review) at the end of each level.
 
 The backend is an Express.js server, handling API routes for AI coaching and potentially other services.
