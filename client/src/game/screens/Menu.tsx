@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Button } from '@/components/ui/button';
-import { Play, Settings, Info, Brain, X } from 'lucide-react';
+import { Play, Settings, Info, Brain, X, BookOpen } from 'lucide-react';
+import { ReferenceLibrary } from '../components/ReferenceLibrary';
 
 export function Menu() {
   const { setGameState, selectLevel } = useNeuroSim();
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [showReferenceLibrary, setShowReferenceLibrary] = useState(false);
 
   const handleStartDemo = () => {
     selectLevel(1);
@@ -56,6 +58,15 @@ export function Menu() {
         >
           <Info className="mr-2" size={20} />
           How to Play
+        </Button>
+
+        <Button
+          variant="ghost"
+          className="w-full h-12 text-slate-400 hover:text-white hover:bg-slate-800/50"
+          onClick={() => setShowReferenceLibrary(true)}
+        >
+          <BookOpen className="mr-2" size={20} />
+          Clinical References
         </Button>
       </div>
 
@@ -113,6 +124,10 @@ export function Menu() {
             </Button>
           </div>
         </div>
+      )}
+
+      {showReferenceLibrary && (
+        <ReferenceLibrary onClose={() => setShowReferenceLibrary(false)} />
       )}
     </div>
   );
