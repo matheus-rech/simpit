@@ -1,0 +1,1729 @@
+Serious game for resident teach of ressection of medial wall of carvenour sinous in simulated transsphenoidal approach to a pituitary adenoma. 
+Main Application - App.tsx
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Results as HandsResults } from '@mediapipe/hands';
+import './App.css';
+
+// Engine imports
+import { EndoscopePhysics, ScopeAngle, EndoscopeState } from './engine/EndoscopePhysics';
+import { HandMapper, HandState } from './engine/HandMapper';
+import { CollisionDetector, Collision, AnatomyStructure } from './engine/CollisionDetector';
+import { Vector3D } from './engine/Vector3D';
+
+// Component imports
+import { HandTracker } from './components/HandTracker';
+import { EndoscopeView } from './components/EndoscopeView';
+import { VitalsMonitor } from './components/VitalsMonitor';
+import { AttendingSurgeon } from './components/AttendingSurgeon';
+import { ScopeControls } from './components/ScopeControls';
+import { CalibrationWizard } from './components/CalibrationWizard';
+import { LevelSelector } from './components/LevelSelector';
+
+// Service imports
+import { aiAttendingService } from './services/aiAttendingService';
+import { audioService } from './services/audioService';
+
+enum GameState {
+  MENU = 'menu',
+  CALIBRATING = 'calibrating',
+  LEVEL_BRIEFING = 'level_briefing',
+  PLAYING = 'playing',
+  PAUSED = 'paused',
+  LEVEL_COMPLETE = 'level_complete',
+  GAME_OVER = 'game_over'
+}
+
+interface GameScore {
+  timeElapsed: number;
+  collisions: number;
+  fatalCollisions: number;
+  objectiveProgress: number;
+  efficiency: number;
+}
+
+function App() {
+  // Game state
+  const [gameState, setGameState] = useState<GameState>(GameState.MENU);
+  const [currentLevel, setCurrentLevel] = useState(1);
+  const [score, setScore] = useState<GameScore>({
+    timeElapsed: 0,
+    collisions: 0,
+    fatalCollisions: 0,
+    objectiveProgress: 0,
+    efficiency: 100
+  });
+
+  // Physics engines
+  const endoscopePhysics = useRef(new EndoscopePhysics());
+  const handMapper = useRef(new HandMapper());
+  const collisionDetector = useRef(new CollisionDetector());
+
+  // Endoscope state
+  const [endoscopeState, setEndoscopeState] = useState<EndoscopeState>({
+    handlePosition: new Vector3D(),
+    tipPosition: new Vector3D(),
+    insertionDepth: 0,
+    angle: ScopeAngle.STRAIGHT,
+    rotationZ: 0
+  });
+
+  // Hand tracking state
+  const [handState, setHandState] = useState<HandState | null>(null);
+  const [trackingConfidence, setTrackingConfidence] = useState(0);
+  const [isCalibrated, setIsCalibrated] = useState(false);
+
+  // Collision state
+  const [currentCollision, setCurrentCollision] = useState<Collision | null>(null);
+  const collisionTimeout = useRef<NodeJS.Timeout | null>(null);
+
+  // Vitals state
+  const [vitals, setVitals] = useState({
+    heartRate: 72,
+    bloodPressure: { systolic: 120, diastolic: 70 },
+    estimatedBloodLoss: 0,
+    spO2: 99
+  });
+
+  // AI Attending state
+  const [attendingMessages, setAttendingMessages] = useState<Array<{
+    timestamp: number;
+    message: string;
+    type: 'info' | 'warning' | 'praise' | 'correction';
+  }>>([]);
+
+  // Level objectives
+  const [objectives, setObjectives] = useState({
+    reachSphenoid: false,
+    avoidScraping: true,
+    timeUnder2Min: false,
+    identifyOstium: false
+  });
+
+  // Timer
+  const [levelStartTime, setLevelStartTime] = useState<number | null>(null);
+  const timerInterval = useRef<NodeJS.Timeout | null>(null);
+
+  // Audio
+  useEffect(() => {
+    audioService.preloadSounds();
+  }, []);
+
+  // Initialize level
+  useEffect(() => {
+    if (gameState === GameState.PLAYING) {
+      collisionDetector.current.loadLevelAnatomy(currentLevel);
+      setLevelStartTime(Date.now());
+      
+      // Start timer
+      timerInterval.current = setInterval(() => {
+        if (levelStartTime) {
+          const elapsed = (Date.now() - levelStartTime) / 1000;
+          setScore(prev => ({ ...prev, timeElapsed: elapsed }));
+        }
+      }, 100);
+
+      // AI attending greeting
+      addAttendingMessage(
+        "Good morning. Today we're working on transsphenoidal navigation. " +
+        "Let's start by identifying the sphenoid ostium. Remember, it's superior and medial to the middle turbinate.",
+        'info'
+      );
+    }
+
+    return () => {
+      if (timerInterval.current) {
+        clearInterval(timerInterval.current);
+      }
+    };
+  }, [gameState, currentLevel]);
+
+  // Hand tracking callback
+  const handleHandDetected = useCallback((results: HandsResults) => {
+    if (gameState !== GameState.PLAYING && gameState !== GameState.CALIBRATING) return;
+
+    const mappedHand = handMapper.current.mapHandToEndoscope(results);
+    if (!mappedHand) {
+      setHandState(null);
+      return;
+    }
+
+    setHandState(mappedHand);
+
+    // Only update endoscope if calibrated and playing
+    if (isCalibrated && gameState === GameState.PLAYING) {
+      updateEndoscopePosition(mappedHand);
+    }
+  }, [gameState, isCalibrated]);
+
+  const updateEndoscopePosition = (hand: HandState) => {
+    const physics = endoscopePhysics.current;
+    const detector = collisionDetector.current;
+
+    // Calculate insertion depth from hand Z position
+    const calibration = handMapper.current.getCalibration();
+    const depth = physics.calculateInsertionDepth(
+      hand.position.z,
+      calibration.minZ,
+      calibration.maxZ
+    );
+
+    // Calculate tip position
+    const tipPosition = physics.calculateTipPosition(hand.position, depth);
+
+    // Check collisions
+    const collision = detector.checkCollision(tipPosition);
+    
+    if (collision) {
+      handleCollision(collision);
+      setCurrentCollision(collision);
+      
+      // Clear collision feedback after 1 second
+      if (collisionTimeout.current) {
+        clearTimeout(collisionTimeout.current);
+      }
+      collisionTimeout.current = setTimeout(() => {
+        setCurrentCollision(null);
+      }, 1000);
+    }
+
+    // Calculate scope angle from wrist rotation
+    const angle = physics.calculateScopeAngle(hand.rotation);
+    if (angle !== physics.getCurrentAngle()) {
+      physics.setCurrentAngle(angle);
+      audioService.play('scope_click');
+    }
+
+    // Update state
+    setEndoscopeState({
+      handlePosition: hand.position,
+      tipPosition,
+      insertionDepth: depth,
+      angle,
+      rotationZ: hand.rotation
+    });
+
+    // Check objectives
+    checkObjectives(depth, tipPosition, angle);
+
+    // AI attending real-time coaching
+    provideContextualCoaching(depth, tipPosition, collision, angle);
+  };
+
+  const handleCollision = (collision: Collision) => {
+    // Update score
+    setScore(prev => ({
+      ...prev,
+      collisions: prev.collisions + 1,
+      fatalCollisions: prev.fatalCollisions + (collision.structure === AnatomyStructure.CAROTID_ARTERY ? 1 : 0),
+      efficiency: Math.max(0, prev.efficiency - 2)
+    }));
+
+    // Update objectives
+    if (collision.severity !== 'contact') {
+      setObjectives(prev => ({ ...prev, avoidScraping: false }));
+    }
+
+    // Play collision sound
+    if (collision.severity === 'scraping' || collision.severity === 'penetration') {
+      audioService.play('collision');
+    }
+
+    // Update vitals based on collision
+    if (collision.structure === AnatomyStructure.CAROTID_ARTERY) {
+      // Catastrophic hemorrhage
+      setVitals(prev => ({
+        ...prev,
+        heartRate: 140,
+        bloodPressure: { systolic: 60, diastolic: 40 },
+        estimatedBloodLoss: prev.estimatedBloodLoss + 500
+      }));
+      
+      audioService.play('alarm');
+      
+      addAttendingMessage(
+        "⚠️ CAROTID INJURY! Call vascular surgery STAT! This is why we always stay medial to the medial optic-carotid recess.",
+        'warning'
+      );
+
+      // Game over after 2 seconds
+      setTimeout(() => {
+        setGameState(GameState.GAME_OVER);
+      }, 2000);
+    } else if (collision.structure === AnatomyStructure.MIDDLE_TURBINATE && collision.severity === 'scraping') {
+      // Minor bleeding
+      setVitals(prev => ({
+        ...prev,
+        heartRate: prev.heartRate + 5,
+        estimatedBloodLoss: prev.estimatedBloodLoss + 10
+      }));
+      
+      addAttendingMessage(
+        "You're scraping the turbinate. Ease off and redirect more medially.",
+        'correction'
+      );
+    }
+  };
+
+  const checkObjectives = (depth: number, tipPosition: Vector3D, angle: ScopeAngle) => {
+    // Check if reached sphenoid sinus (depth > 9cm)
+    if (depth > 9 && !objectives.reachSphenoid) {
+      setObjectives(prev => ({ ...prev, reachSphenoid: true }));
+      addAttendingMessage(
+        "Good - you've reached the sphenoid sinus. Now identify the sellar floor.",
+        'praise'
+      );
+      audioService.play('achievement');
+    }
+
+    // Check if using angled scope appropriately
+    if (depth > 5 && depth < 8 && angle === ScopeAngle.THIRTY && !objectives.identifyOstium) {
+      setObjectives(prev => ({ ...prev, identifyOstium: true }));
+      addAttendingMessage(
+        "Excellent use of the 30° scope! You've identified the sphenoid ostium. That's your target.",
+        'praise'
+      );
+      audioService.play('achievement');
+    }
+
+    // Check time objective
+    if (score.timeElapsed < 120 && !objectives.timeUnder2Min) {
+      // Will check at level complete
+    }
+
+    // Calculate objective progress
+    const progress = Object.values(objectives).filter(Boolean).length / Object.keys(objectives).length * 100;
+    setScore(prev => ({ ...prev, objectiveProgress: progress }));
+
+    // Check level complete
+    if (objectives.reachSphenoid && objectives.identifyOstium) {
+      setTimeout(() => {
+        completeLevel();
+      }, 1000);
+    }
+  };
+
+  const provideContextualCoaching = (
+    depth: number, 
+    tipPosition: Vector3D, 
+    collision: Collision | null,
+    angle: ScopeAngle
+  ) => {
+    // Don't spam messages
+    const lastMessage = attendingMessages[attendingMessages.length - 1];
+    if (lastMessage && Date.now() - lastMessage.timestamp < 5000) {
+      return;
+    }
+
+    // Depth-based coaching
+    if (depth > 0 && depth < 2) {
+      addAttendingMessage(
+        "You're in the nasal vestibule. Advance slowly and stay midline.",
+        'info'
+      );
+    } else if (depth >= 4 && depth < 6) {
+      if (angle === ScopeAngle.STRAIGHT) {
+        addAttendingMessage(
+          "Try switching to a 30° scope to get a better view of the lateral anatomy.",
+          'info'
+        );
+      }
+    } else if (depth >= 7 && depth < 9) {
+      addAttendingMessage(
+        "You're approaching the sphenoid face. Look for the ostium - it's typically superior and medial.",
+        'info'
+      );
+    }
+
+    // Tremor feedback
+    if (handState && handState.confidence < 0.6) {
+      addAttendingMessage(
+        "Try to steady your hand. Smooth movements are key in endoscopic surgery.",
+        'correction'
+      );
+    }
+  };
+
+  const addAttendingMessage = (
+    message: string, 
+    type: 'info' | 'warning' | 'praise' | 'correction'
+  ) => {
+    setAttendingMessages(prev => [
+      ...prev,
+      { timestamp: Date.now(), message, type }
+    ]);
+
+    // Limit to last 10 messages
+    setAttendingMessages(prev => prev.slice(-10));
+  };
+
+  const completeLevel = () => {
+    if (timerInterval.current) {
+      clearInterval(timerInterval.current);
+    }
+
+    // Check time objective
+    if (score.timeElapsed < 120) {
+      setObjectives(prev => ({ ...prev, timeUnder2Min: true }));
+    }
+
+    // Calculate final score
+    const finalEfficiency = Math.max(0, 100 - (score.collisions * 5) - (score.fatalCollisions * 50));
+    const timeBonus = score.timeElapsed < 120 ? 20 : 0;
+    const objectiveBonus = objectives.avoidScraping ? 20 : 0;
+    const finalScore = finalEfficiency + timeBonus + objectiveBonus;
+
+    setScore(prev => ({ ...prev, efficiency: finalScore }));
+
+    // AI attending final evaluation
+    if (finalScore > 90) {
+      addAttendingMessage(
+        "Outstanding work! Your technique is Fellowship-level. Ready for the next challenge?",
+        'praise'
+      );
+    } else if (finalScore > 70) {
+      addAttendingMessage(
+        "Good job. Work on minimizing mucosal trauma and you'll be ready for more complex cases.",
+        'info'
+      );
+    } else {
+      addAttendingMessage(
+        "You completed the objective, but there's room for improvement. Let's review your trajectory.",
+        'correction'
+      );
+    }
+
+    audioService.play('level_complete');
+    setGameState(GameState.LEVEL_COMPLETE);
+  };
+
+  // Calibration completed
+  const handleCalibrationComplete = () => {
+    setIsCalibrated(true);
+    setGameState(GameState.LEVEL_BRIEFING);
+  };
+
+  // Start level
+  const startLevel = (level: number) => {
+    setCurrentLevel(level);
+    if (!isCalibrated) {
+      setGameState(GameState.CALIBRATING);
+    } else {
+      setGameState(GameState.LEVEL_BRIEFING);
+    }
+  };
+
+  const beginLevel = () => {
+    // Reset state
+    setScore({
+      timeElapsed: 0,
+      collisions: 0,
+      fatalCollisions: 0,
+      objectiveProgress: 0,
+      efficiency: 100
+    });
+    setObjectives({
+      reachSphenoid: false,
+      avoidScraping: true,
+      timeUnder2Min: false,
+      identifyOstium: false
+    });
+    setAttendingMessages([]);
+    collisionDetector.current.clearHistory();
+    
+    setGameState(GameState.PLAYING);
+  };
+
+  const pauseGame = () => {
+    if (gameState === GameState.PLAYING) {
+      setGameState(GameState.PAUSED);
+    } else if (gameState === GameState.PAUSED) {
+      setGameState(GameState.PLAYING);
+    }
+  };
+
+  const returnToMenu = () => {
+    setGameState(GameState.MENU);
+    if (timerInterval.current) {
+      clearInterval(timerInterval.current);
+    }
+  };
+
+  // Render different screens based on game state
+  const renderContent = () => {
+    switch (gameState) {
+      case GameState.MENU:
+        return (
+          <LevelSelector
+            onLevelSelect={startLevel}
+            completedLevels={[]} // Track completed levels
+          />
+        );
+
+      case GameState.CALIBRATING:
+        return (
+          <CalibrationWizard
+            handMapper={handMapper.current}
+            onComplete={handleCalibrationComplete}
+            onCancel={returnToMenu}
+          />
+        );
+
+      case GameState.LEVEL_BRIEFING:
+        return (
+          <div className="level-briefing">
+            <h1>Level {currentLevel}: Nasal Navigation</h1>
+            <div className="case-brief">
+              <h2>Case Brief</h2>
+              <p><strong>Patient:</strong> 58-year-old male</p>
+              <p><strong>Diagnosis:</strong> Pituitary macroadenoma (3.2cm, Knosp Grade 3A)</p>
+              <p><strong>Procedure:</strong> Endoscopic endonasal transsphenoidal approach</p>
+              
+              <h3>Objectives:</h3>
+              <ul>
+                <li>Navigate from nostril to sphenoid sinus</li>
+                <li>Identify the sphenoid ostium using angled scope</li>
+                <li>Minimize mucosal trauma (avoid scraping)</li>
+                <li>Complete in under 2 minutes</li>
+              </ul>
+
+              <h3>Key Anatomy:</h3>
+              <ul>
+                <li>Nasal septum (midline)</li>
+                <li>Middle turbinate (lateral)</li>
+                <li>Sphenoid ostium (superior-medial to middle turbinate)</li>
+              </ul>
+
+              <div className="hand-tracking-status">
+                <p>
+                  <strong>Hand Tracking:</strong> {isCalibrated ? '✓ Calibrated' : '✗ Not Calibrated'}
+                </p>
+                <p>
+                  <strong>Confidence:</strong> {(trackingConfidence * 100).toFixed(0)}%
+                </p>
+              </div>
+            </div>
+            
+            <button 
+              className="btn-primary"
+              onClick={beginLevel}
+              disabled={!isCalibrated}
+            >
+              Begin Procedure
+            </button>
+            <button 
+              className="btn-secondary"
+              onClick={returnToMenu}
+            >
+              Back to Menu
+            </button>
+          </div>
+        );
+
+      case GameState.PLAYING:
+      case GameState.PAUSED:
+        return (
+          <div className="game-container">
+            {/* Main viewport */}
+            <div className="main-viewport">
+              <EndoscopeView
+                tipPosition={endoscopeState.tipPosition}
+                insertionDepth={endoscopeState.insertionDepth}
+                scopeAngle={endoscopeState.angle}
+                collision={currentCollision}
+                level={currentLevel}
+              />
+              
+              {/* Overlay UI */}
+              <div className="overlay-ui">
+                <div className="top-bar">
+                  <div className="level-info">
+                    Level {currentLevel}: Nasal Navigation
+                  </div>
+                  <div className="timer">
+                    Time: {score.timeElapsed.toFixed(1)}s
+                  </div>
+                  <button className="btn-pause" onClick={pauseGame}>
+                    {gameState === GameState.PAUSED ? '▶ Resume' : '⏸ Pause'}
+                  </button>
+                </div>
+
+                {gameState === GameState.PAUSED && (
+                  <div className="pause-overlay">
+                    <div className="pause-menu">
+                      <h2>PAUSED</h2>
+                      <button className="btn-primary" onClick={pauseGame}>
+                        Resume
+                      </button>
+                      <button className="btn-secondary" onClick={returnToMenu}>
+                        Exit to Menu
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right sidebar */}
+            <div className="right-sidebar">
+              {/* Patient vitals */}
+              <VitalsMonitor vitals={vitals} />
+
+              {/* Scope controls */}
+              <ScopeControls
+                angle={endoscopeState.angle}
+                depth={endoscopeState.insertionDepth}
+                handConfidence={trackingConfidence}
+                gestures={handState?.gestures}
+              />
+
+              {/* Objectives */}
+              <div className="objectives-panel">
+                <h3>Objectives</h3>
+                <ul>
+                  <li className={objectives.reachSphenoid ? 'complete' : ''}>
+                    {objectives.reachSphenoid ? '✓' : '○'} Reach sphenoid sinus
+                  </li>
+                  <li className={objectives.identifyOstium ? 'complete' : ''}>
+                    {objectives.identifyOstium ? '✓' : '○'} Identify sphenoid ostium
+                  </li>
+                  <li className={objectives.avoidScraping ? 'complete' : ''}>
+                    {objectives.avoidScraping ? '✓' : '✗'} Avoid mucosal trauma
+                  </li>
+                  <li className={objectives.timeUnder2Min ? 'complete' : ''}>
+                    {objectives.timeUnder2Min ? '✓' : '○'} Complete in under 2 min
+                  </li>
+                </ul>
+                <div className="progress-bar">
+                  <div 
+                    className="progress-fill"
+                    style={{ width: `${score.objectiveProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* AI Attending */}
+              <AttendingSurgeon messages={attendingMessages} />
+            </div>
+
+            {/* Hand tracking preview */}
+            <HandTracker
+              onHandDetected={handleHandDetected}
+              onConfidenceChange={setTrackingConfidence}
+              isCalibrating={false}
+            />
+          </div>
+        );
+
+      case GameState.LEVEL_COMPLETE:
+        return (
+          <div className="level-complete">
+            <h1>Level Complete!</h1>
+            
+            <div className="score-breakdown">
+              <h2>Performance Report</h2>
+              
+              <div className="stat-row">
+                <span>Time:</span>
+                <span>{score.timeElapsed.toFixed(1)}s {score.timeElapsed < 120 ? '✓' : ''}</span>
+              </div>
+              
+              <div className="stat-row">
+                <span>Collisions:</span>
+                <span>{score.collisions} {score.collisions < 3 ? '✓' : '✗'}</span>
+              </div>
+              
+              <div className="stat-row">
+                <span>Objectives:</span>
+                <span>{Object.values(objectives).filter(Boolean).length} / {Object.keys(objectives).length}</span>
+              </div>
+              
+              <div className="stat-row final-score">
+                <span>Final Score:</span>
+                <span>{score.efficiency.toFixed(0)}%</span>
+              </div>
+            </div>
+
+            <div className="grade">
+              {score.efficiency > 90 ? 'A' : score.efficiency > 80 ? 'B' : score.efficiency > 70 ? 'C' : 'D'}
+            </div>
+
+            <div className="attending-evaluation">
+              <h3>Attending Surgeon Evaluation</h3>
+              <p>{attendingMessages[attendingMessages.length - 1]?.message}</p>
+            </div>
+
+            <div className="action-buttons">
+              <button className="btn-primary" onClick={() => startLevel(currentLevel)}>
+                Retry Level
+              </button>
+              <button 
+                className="btn-primary" 
+                onClick={() => startLevel(currentLevel + 1)}
+                disabled={currentLevel >= 5}
+              >
+                Next Level
+              </button>
+              <button className="btn-secondary" onClick={returnToMenu}>
+                Main Menu
+              </button>
+            </div>
+          </div>
+        );
+
+      case GameState.GAME_OVER:
+        return (
+          <div className="game-over">
+            <h1>Procedure Terminated</h1>
+            
+            <div className="complication-report">
+              <h2>Critical Complication</h2>
+              {score.fatalCollisions > 0 && (
+                <>
+                  <p className="fatal-error">⚠️ Internal Carotid Artery Injury</p>
+                  <p>Immediate vascular surgery consultation required.</p>
+                  <p>Patient transferred to ICU.</p>
+                </>
+              )}
+            </div>
+
+            <div className="learning-points">
+              <h3>Learning Points:</h3>
+              <ul>
+                <li>Always stay medial to the medial optic-carotid recess</li>
+                <li>Use Doppler ultrasound to map the carotid arteries before resection</li>
+                <li>The carotid typically lies 2-3mm lateral to the cavernous sinus medial wall</li>
+                <li>Consider a more experienced surgeon for Knosp Grade 3+ tumors</li>
+              </ul>
+            </div>
+
+            <div className="action-buttons">
+              <button className="btn-primary" onClick={() => startLevel(currentLevel)}>
+                Retry Level
+              </button>
+              <button className="btn-secondary" onClick={returnToMenu}>
+                Main Menu
+              </button>
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="App">
+      {renderContent()}
+    </div>
+  );
+}
+
+export default App;
+Supporting Components
+components/VitalsMonitor.tsx
+import React from 'react';
+import './VitalsMonitor.css';
+
+interface VitalsProps {
+  vitals: {
+    heartRate: number;
+    bloodPressure: { systolic: number; diastolic: number };
+    estimatedBloodLoss: number;
+    spO2: number;
+  };
+}
+
+export const VitalsMonitor: React.FC<VitalsProps> = ({ vitals }) => {
+  const getHeartRateColor = (hr: number) => {
+    if (hr < 60 || hr > 100) return '#FF6B6B';
+    return '#4ECDC4';
+  };
+
+  const getBPColor = (sys: number) => {
+    if (sys < 90 || sys > 140) return '#FF6B6B';
+    return '#4ECDC4';
+  };
+
+  const getSpO2Color = (spo2: number) => {
+    if (spo2 < 95) return '#FF6B6B';
+    return '#4ECDC4';
+  };
+
+  return (
+    <div className="vitals-monitor">
+      <h3>Patient Vitals</h3>
+      
+      <div className="vital-row">
+        <span className="vital-label">HR:</span>
+        <span className="vital-value" style={{ color: getHeartRateColor(vitals.heartRate) }}>
+          {vitals.heartRate} bpm
+        </span>
+        <div className="vital-waveform">
+          <svg width="100" height="30">
+            <polyline
+              points="0,15 10,15 12,5 14,25 16,15 26,15 28,5 30,25 32,15 100,15"
+              fill="none"
+              stroke={getHeartRateColor(vitals.heartRate)}
+              strokeWidth="2"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <div className="vital-row">
+        <span className="vital-label">BP:</span>
+        <span className="vital-value" style={{ color: getBPColor(vitals.bloodPressure.systolic) }}>
+          {vitals.bloodPressure.systolic}/{vitals.bloodPressure.diastolic}
+        </span>
+      </div>
+
+      <div className="vital-row">
+        <span className="vital-label">SpO₂:</span>
+        <span className="vital-value" style={{ color: getSpO2Color(vitals.spO2) }}>
+          {vitals.spO2}%
+        </span>
+      </div>
+
+      <div className="vital-row">
+        <span className="vital-label">EBL:</span>
+        <span className="vital-value" style={{ color: vitals.estimatedBloodLoss > 50 ? '#FF6B6B' : '#4ECDC4' }}>
+          {vitals.estimatedBloodLoss} mL
+        </span>
+      </div>
+    </div>
+  );
+};
+components/AttendingSurgeon.tsx
+import React, { useEffect, useRef } from 'react';
+import './AttendingSurgeon.css';
+
+interface Message {
+  timestamp: number;
+  message: string;
+  type: 'info' | 'warning' | 'praise' | 'correction';
+}
+
+interface AttendingSurgeonProps {
+  messages: Message[];
+}
+
+export const AttendingSurgeon: React.FC<AttendingSurgeonProps> = ({ messages }) => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const getMessageIcon = (type: string) => {
+    switch (type) {
+      case 'warning': return '⚠️';
+      case 'praise': return '✓';
+      case 'correction': return '💡';
+      default: return '💬';
+    }
+  };
+
+  const getMessageClass = (type: string) => {
+    return `message message-${type}`;
+  };
+
+  return (
+    <div className="attending-surgeon-panel">
+      <div className="attending-header">
+        <div className="attending-avatar">
+          <img src="/attending-avatar.png" alt="Attending Surgeon" />
+        </div>
+        <div className="attending-info">
+          <h3>Dr. Sarah Chen</h3>
+          <p>Attending Neurosurgeon</p>
+        </div>
+      </div>
+
+      <div className="messages-container">
+        {messages.length === 0 ? (
+          <div className="no-messages">
+            Waiting for procedure to begin...
+          </div>
+        ) : (
+          messages.map((msg, index) => (
+            <div key={index} className={getMessageClass(msg.type)}>
+              <span className="message-icon">{getMessageIcon(msg.type)}</span>
+              <span className="message-text">{msg.message}</span>
+            </div>
+          ))
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+    </div>
+  );
+};
+components/ScopeControls.tsx
+import React from 'react';
+import { ScopeAngle } from '../engine/EndoscopePhysics';
+import './ScopeControls.css';
+
+interface ScopeControlsProps {
+  angle: ScopeAngle;
+  depth: number;
+  handConfidence: number;
+  gestures?: {
+    isPinching: boolean;
+    isPointing: boolean;
+    isSpread: boolean;
+  };
+}
+
+export const ScopeControls: React.FC<ScopeControlsProps> = ({
+  angle,
+  depth,
+  handConfidence,
+  gestures
+}) => {
+  return (
+    <div className="scope-controls">
+      <h3>Endoscope Controls</h3>
+      
+      <div className="control-row">
+        <span className="control-label">Angle:</span>
+        <div className="angle-selector">
+          {[0, 30, 45, 70].map(a => (
+            <div
+              key={a}
+              className={`angle-option ${angle === a ? 'active' : ''}`}
+            >
+              {a}°
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="control-row">
+        <span className="control-label">Depth:</span>
+        <div className="depth-indicator">
+          <div className="depth-bar">
+            <div 
+              className="depth-fill"
+              style={{ width: `${(depth / 12) * 100}%` }}
+            />
+          </div>
+          <span className="depth-value">{depth.toFixed(1)} cm</span>
+        </div>
+      </div>
+
+      <div className="control-row">
+        <span className="control-label">Tracking:</span>
+        <div className="confidence-indicator">
+          <div 
+            className={`confidence-bar ${handConfidence > 0.7 ? 'good' : 'poor'}`}
+            style={{ width: `${handConfidence * 100}%` }}
+          />
+          <span>{(handConfidence * 100).toFixed(0)}%</span>
+        </div>
+      </div>
+
+      {gestures && (
+        <div className="gesture-indicators">
+          <span className="control-label">Gestures:</span>
+          <div className="gesture-icons">
+            <div className={`gesture-icon ${gestures.isPinching ? 'active' : ''}`}>
+              🤏 Pinch
+            </div>
+            <div className={`gesture-icon ${gestures.isPointing ? 'active' : ''}`}>
+              👆 Point
+            </div>
+            <div className={`gesture-icon ${gestures.isSpread ? 'active' : ''}`}>
+              🖐️ Spread
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+components/CalibrationWizard.tsx
+import React, { useState, useRef } from 'react';
+import { Results as HandsResults } from '@mediapipe/hands';
+import { HandMapper } from '../engine/HandMapper';
+import { HandTracker } from './HandTracker';
+import './CalibrationWizard.css';
+
+interface CalibrationWizardProps {
+  handMapper: HandMapper;
+  onComplete: () => void;
+  onCancel: () => void;
+}
+
+export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({
+  handMapper,
+  onComplete,
+  onCancel
+}) => {
+  const [step, setStep] = useState(0);
+  const [samples, setSamples] = useState<HandsResults[]>([]);
+  const [isCollecting, setIsCollecting] = useState(false);
+
+  const calibrationSteps = [
+    {
+      title: "Hand Detection",
+      instruction: "Hold your dominant hand in front of the camera. Make sure your entire hand is visible.",
+      minSamples: 10
+    },
+    {
+      title: "Close Range",
+      instruction: "Move your hand CLOSE to the camera (about 20cm away) and hold steady for 3 seconds.",
+      minSamples: 30
+    },
+    {
+      title: "Far Range",
+      instruction: "Move your hand FAR from the camera (about 60cm away) and hold steady for 3 seconds.",
+      minSamples: 30
+    },
+    {
+      title: "Center Position",
+      instruction: "Position your hand in the CENTER of the frame at a comfortable distance.",
+      minSamples: 20
+    }
+  ];
+
+  const handleHandDetected = (results: HandsResults) => {
+    if (isCollecting && results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      setSamples(prev => [...prev, results]);
+    }
+  };
+
+  const startCollection = () => {
+    setSamples([]);
+    setIsCollecting(true);
+  };
+
+  const nextStep = () => {
+    setIsCollecting(false);
+    
+    if (step === calibrationSteps.length - 1) {
+      // Final step - calibrate
+      try {
+        handMapper.calibrate(samples);
+        onComplete();
+      } catch (error) {
+        alert('Calibration failed. Please try again.');
+        setStep(0);
+        setSamples([]);
+      }
+    } else {
+      setStep(step + 1);
+    }
+  };
+
+  const currentStep = calibrationSteps[step];
+  const progress = (samples.length / currentStep.minSamples) * 100;
+  const canProceed = samples.length >= currentStep.minSamples;
+
+  return (
+    <div className="calibration-wizard">
+      <div className="calibration-content">
+        <h1>Hand Tracking Calibration</h1>
+        <p className="calibration-subtitle">
+          Step {step + 1} of {calibrationSteps.length}
+        </p>
+
+        <div className="calibration-step">
+          <h2>{currentStep.title}</h2>
+          <p className="instruction">{currentStep.instruction}</p>
+
+          <div className="calibration-progress">
+            <div className="progress-bar">
+              <div 
+                className="progress-fill"
+                style={{ width: `${Math.min(100, progress)}%` }}
+              />
+            </div>
+            <span className="progress-text">
+              {samples.length} / {currentStep.minSamples} samples
+            </span>
+          </div>
+
+          <div className="calibration-actions">
+            {!isCollecting ? (
+              <button className="btn-primary" onClick={startCollection}>
+                Start {step === 0 ? 'Calibration' : 'Collection'}
+              </button>
+            ) : (
+              <button 
+                className="btn-primary"
+                onClick={nextStep}
+                disabled={!canProceed}
+              >
+                {step === calibrationSteps.length - 1 ? 'Complete' : 'Next Step'}
+              </button>
+            )}
+            <button className="btn-secondary" onClick={onCancel}>
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        {isCollecting && !canProceed && (
+          <div className="collecting-indicator">
+            <div className="spinner" />
+            <span>Hold position... collecting samples</span>
+          </div>
+        )}
+
+        {canProceed && (
+          <div className="success-indicator">
+            ✓ Calibration data collected
+          </div>
+        )}
+      </div>
+
+      <HandTracker
+        onHandDetected={handleHandDetected}
+        onConfidenceChange={() => {}}
+        isCalibrating={true}
+      />
+    </div>
+  );
+};
+components/LevelSelector.tsx
+import React from 'react';
+import './LevelSelector.css';
+
+interface LevelSelectorProps {
+  onLevelSelect: (level: number) => void;
+  completedLevels: number[];
+}
+
+export const LevelSelector: React.FC<LevelSelectorProps> = ({
+  onLevelSelect,
+  completedLevels
+}) => {
+  const levels = [
+    {
+      number: 1,
+      title: "Nasal Navigation",
+      description: "Navigate from nostril to sphenoid sinus",
+      difficulty: "Beginner",
+      objectives: ["Identify anatomy", "Reach sphenoid", "Minimal trauma"]
+    },
+    {
+      number: 2,
+      title: "Sphenoidotomy",
+      description: "Enlarge the sphenoid ostium with drilling",
+      difficulty: "Intermediate",
+      objectives: ["Stable scope positioning", "Controlled drilling", "Avoid carotid"]
+    },
+    {
+      number: 3,
+      title: "Tumor Resection (MWR)",
+      description: "Medial wall resection for cavernous sinus tumor",
+      difficulty: "Advanced",
+      objectives: ["Breach medial wall", "Resect tumor", "Preserve ICA/CNs"]
+    },
+    {
+      number: 4,
+      title: "Crisis Management",
+      description: "Handle intraoperative complications",
+      difficulty: "Expert",
+      objectives: ["Control bleeding", "Manage CN injury", "Maintain composure"]
+    },
+    {
+      number: 5,
+      title: "ICG Verification",
+      description: "Verify vascular patency and complete procedure",
+      difficulty: "Master",
+      objectives: ["ICG interpretation", "Complete documentation", "Outcome prediction"]
+    }
+  ];
+
+  return (
+    <div className="level-selector">
+      <div className="title-screen">
+        <h1>NeuroSim</h1>
+        <p className="subtitle">Cavernous Sinus Surgery Training</p>
+      </div>
+
+      <div className="levels-grid">
+        {levels.map(level => {
+          const isCompleted = completedLevels.includes(level.number);
+          const isLocked = level.number > 1 && !completedLevels.includes(level.number - 1);
+
+          return (
+            <div
+              key={level.number}
+              className={`level-card ${isCompleted ? 'completed' : ''} ${isLocked ? 'locked' : ''}`}
+              onClick={() => !isLocked && onLevelSelect(level.number)}
+            >
+              <div className="level-header">
+                <span className="level-number">Level {level.number}</span>
+                <span className={`difficulty ${level.difficulty.toLowerCase()}`}>
+                  {level.difficulty}
+                </span>
+              </div>
+
+              <h3>{level.title}</h3>
+              <p className="level-description">{level.description}</p>
+
+              <div className="level-objectives">
+                <h4>Objectives:</h4>
+                <ul>
+                  {level.objectives.map((obj, i) => (
+                    <li key={i}>{obj}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {isLocked && (
+                <div className="locked-overlay">
+                  🔒 Complete Level {level.number - 1}
+                </div>
+              )}
+
+              {isCompleted && (
+                <div className="completed-badge">
+                  ✓ Completed
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="menu-footer">
+        <p>Developed for neurosurgery resident training</p>
+        <p className="disclaimer">⚠️ Educational simulation only - not for clinical decision making</p>
+      </div>
+    </div>
+  );
+};
+Services
+services/audioService.ts
+class AudioService {
+  private sounds: Map<string, HTMLAudioElement> = new Map();
+  private isMuted: boolean = false;
+
+  preloadSounds() {
+    const soundFiles = {
+      collision: '/sounds/collision.mp3',
+      scope_click: '/sounds/scope_click.mp3',
+      drilling: '/sounds/drilling.mp3',
+      suction: '/sounds/suction.mp3',
+      alarm: '/sounds/alarm.mp3',
+      achievement: '/sounds/achievement.mp3',
+      level_complete: '/sounds/level_complete.mp3'
+    };
+
+    Object.entries(soundFiles).forEach(([name, path]) => {
+      const audio = new Audio(path);
+      audio.preload = 'auto';
+      this.sounds.set(name, audio);
+    });
+  }
+
+  play(soundName: string, volume: number = 0.5) {
+    if (this.isMuted) return;
+
+    const sound = this.sounds.get(soundName);
+    if (sound) {
+      sound.volume = volume;
+      sound.currentTime = 0;
+      sound.play().catch(err => console.warn('Audio play failed:', err));
+    }
+  }
+
+  playLoop(soundName: string, volume: number = 0.3) {
+    const sound = this.sounds.get(soundName);
+    if (sound) {
+      sound.loop = true;
+      sound.volume = volume;
+      sound.play().catch(err => console.warn('Audio play failed:', err));
+    }
+  }
+
+  stop(soundName: string) {
+    const sound = this.sounds.get(soundName);
+    if (sound) {
+      sound.pause();
+      sound.currentTime = 0;
+    }
+  }
+
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    return this.isMuted;
+  }
+}
+
+export const audioService = new AudioService();
+services/aiAttendingService.ts
+// Integration with Gemini/Claude for real-time surgical coaching
+export class AIAttendingService {
+  private conversationHistory: Array<{ role: string; content: string }> = [];
+
+  async getCoaching(context: {
+    depth: number;
+    collision: string | null;
+    timeElapsed: number;
+    objectives: Record<string, boolean>;
+  }): Promise<string> {
+    // Build context prompt
+    const prompt = `You are Dr. Sarah Chen, an experienced attending neurosurgeon teaching a resident transsphenoidal surgery.
+
+Current situation:
+- Endoscope depth: ${context.depth.toFixed(1)}cm
+- Recent collision: ${context.collision || 'None'}
+- Time elapsed: ${context.timeElapsed.toFixed(0)}s
+- Objectives completed: ${Object.values(context.objectives).filter(Boolean).length}/${Object.keys(context.objectives).length}
+
+Provide brief (1-2 sentence), context-appropriate surgical guidance. Be encouraging but instructive.`;
+
+    // Call Gemini API (placeholder - implement actual API call)
+    try {
+      const response = await fetch('/api/coaching', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, history: this.conversationHistory })
+      });
+
+      const data = await response.json();
+      const message = data.message;
+
+      this.conversationHistory.push(
+        { role: 'user', content: prompt },
+        { role: 'assistant', content: message }
+      );
+
+      return message;
+    } catch (error) {
+      console.error('AI coaching error:', error);
+      return this.getFallbackMessage(context);
+    }
+  }
+
+  private getFallbackMessage(context: any): string {
+    // Fallback messages if API unavailable
+    if (context.collision) {
+      return "Careful there. Smooth, deliberate movements are key in endoscopic surgery.";
+    }
+    if (context.depth < 5) {
+      return "You're in the nasal cavity. Stay midline and advance steadily.";
+    }
+    return "Good progress. Keep your movements controlled.";
+  }
+
+  resetConversation() {
+    this.conversationHistory = [];
+  }
+}
+
+export const aiAttendingService = new AIAttendingService();
+CSS (App.css)
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #0a0e27;
+  color: #e0e0e0;
+}
+
+.App {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Game Container */
+.game-container {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  grid-template-rows: 1fr;
+  height: 100vh;
+  gap: 0;
+}
+
+.main-viewport {
+  position: relative;
+  background: #000;
+  padding: 20px;
+}
+
+.overlay-ui {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.overlay-ui > * {
+  pointer-events: auto;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  background: rgba(10, 14, 39, 0.9);
+  backdrop-filter: blur(10px);
+}
+
+.level-info {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.timer {
+  font-size: 24px;
+  font-family: 'Courier New', monospace;
+  color: #4ECDC4;
+}
+
+/* Right Sidebar */
+.right-sidebar {
+  background: #1a1f3a;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Buttons */
+.btn-primary,
+.btn-secondary,
+.btn-pause {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: #2d3748;
+  color: white;
+}
+
+.btn-secondary:hover {
+  background: #4a5568;
+}
+
+.btn-pause {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+/* Pause Overlay */
+.pause-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.pause-menu {
+  background: #1a1f3a;
+  padding: 40px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.pause-menu h2 {
+  margin-bottom: 30px;
+  font-size: 32px;
+}
+
+.pause-menu button {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+}
+
+/* Objectives Panel */
+.objectives-panel {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.objectives-panel h3 {
+  margin-bottom: 15px;
+  color: #4ECDC4;
+}
+
+.objectives-panel ul {
+  list-style: none;
+  padding: 0;
+}
+
+.objectives-panel li {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.objectives-panel li.complete {
+  color: #4ECDC4;
+  text-decoration: line-through;
+}
+
+.progress-bar {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  margin-top: 15px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea, #4ECDC4);
+  transition: width 0.3s ease;
+}
+
+/* Level Complete */
+.level-complete,
+.game-over,
+.level-briefing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  padding: 40px;
+  text-align: center;
+}
+
+.level-complete h1,
+.game-over h1 {
+  font-size: 48px;
+  margin-bottom: 30px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.score-breakdown,
+.complication-report {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 30px;
+  margin: 20px 0;
+  min-width: 500px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 15px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 18px;
+}
+
+.stat-row.final-score {
+  border-bottom: none;
+  font-size: 24px;
+  font-weight: bold;
+  color: #4ECDC4;
+}
+
+.grade {
+  font-size: 120px;
+  font-weight: bold;
+  margin: 30px 0;
+  background: linear-gradient(135deg, #667eea 0%, #4ECDC4 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.attending-evaluation {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #4ECDC4;
+  padding: 20px;
+  margin: 20px 0;
+  max-width: 600px;
+  text-align: left;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+}
+
+/* Fatal Error */
+.fatal-error {
+  color: #FF6B6B;
+  font-size: 24px;
+  font-weight: bold;
+  margin: 20px 0;
+}
+
+.learning-points {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 30px;
+  margin: 20px 0;
+  text-align: left;
+  max-width: 600px;
+}
+
+.learning-points ul {
+  margin-top: 15px;
+  padding-left: 20px;
+}
+
+.learning-points li {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+
+/* Animations */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.collecting-indicator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  color: #4ECDC4;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(78, 205, 196, 0.3);
+  border-top-color: #4ECDC4;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.success-indicator {
+  color: #4ECDC4;
+  font-weight: bold;
+  margin-top: 15px;
+  font-size: 18px;
+}
+
+/* Responsive */
+@media (max-width: 1400px) {
+  .game-container {
+    grid-template-columns: 1fr 350px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .game-container {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 300px;
+  }
+
+  .right-sidebar {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}
+package.json
+{
+  "name": "neurosim-endoscope",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@mediapipe/camera_utils": "^0.3.1675465747",
+    "@mediapipe/hands": "^0.4.1675469240",
+    "@testing-library/jest-dom": "^5.16.5",
+    "@testing-library/react": "^13.4.0",
+    "@testing-library/user-event": "^13.5.0",
+    "@types/jest": "^27.5.2",
+    "@types/node": "^16.18.11",
+    "@types/react": "^18.0.27",
+    "@types/react-dom": "^18.0.10",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-scripts": "5.0.1",
+    "typescript": "^4.9.4",
+    "web-vitals": "^2.1.4"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}
+Setup Instructions
+# 1. Create React app
+npx create-react-app neurosim-endoscope --template typescript
+
+# 2. Navigate to project
+cd neurosim-endoscope
+
+# 3. Install dependencies
+npm install @mediapipe/camera_utils @mediapipe/hands
+
+# 4. Copy all files into src/
+
+# 5. Create public/sounds/ directory and add audio files
+# (You can use placeholder files or generate with tools)
+
+# 6. Run the application
+npm start
