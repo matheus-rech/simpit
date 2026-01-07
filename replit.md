@@ -192,3 +192,17 @@ Each level has specific objectives such as:
 
 - `POST /api/coaching` - Get AI surgical coaching based on gameplay state
 - `GET /api/anatomy/:structureId` - Get educational content for anatomical structures
+- `POST /api/generate-diagram` - Generate anatomical diagrams with Gemini AI (types: cavernous_sinus, knosp_grading, cranial_nerves, pituitary_anatomy, custom)
+- `POST /api/generate-image` - Generate custom images with Gemini AI
+
+## Gemini Image Generation
+
+The app includes Gemini 3 Pro Image integration for generating anatomically accurate reference diagrams:
+
+**Diagram Types:**
+- **Cavernous Sinus**: Endoscopic view showing ICA, CN III/IV/VI positions
+- **Knosp Grading**: Classification grades 0-4 with GTR statistics  
+- **Cranial Nerves**: CN III, IV, VI positions in cavernous sinus
+- **Pituitary Anatomy**: Sagittal cross-section for transsphenoidal approach
+
+**Usage:** POST to `/api/generate-diagram` with `{ type: "cavernous_sinus" }`

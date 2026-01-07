@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
+import { generateAnatomicalDiagram, generateCustomImage, type AnatomicalDiagramRequest } from "./geminiImageService";
 
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -118,6 +119,79 @@ Give appropriate surgical guidance based on this situation.`;
       return res.json({
         message: "Focus on the procedure. Maintain steady control.",
         type: "info"
+      });
+    }
+  });
+
+  // Gemini anatomical diagram generation endpoint
+  app.post("/api/generate-diagram", async (req: Request, res: Response) => {
+    try {
+      const { type, customPrompt, aspectRatio } = req.body as AnatomicalDiagramRequest;
+      
+      if (!type) {
+        return res.status(400).json({ error: "Diagram type is required" });
+      }
+
+      const validTypes = ['cavernous_sinus', 'knosp_grading', 'cranial_nerves', 'pituitary_anatomy', 'custom'];
+      if (!validTypes.includes(type)) {
+        return res.status(400).json({ error: "Invalid diagram type" });
+      }
+
+      console.log(`Generating ${type} diagram...`);
+      
+      const result = await generateAnatomicalDiagram({
+        type,
+        customPrompt,
+        aspectRatio
+      });
+
+      if (!result.success) {
+        return res.status(500).json({ error: result.error });
+      }
+
+      return res.json({
+        success: true,
+        imageBase64: result.imageBase64,
+        mimeType: result.mimeType,
+        description: result.description
+      });
+
+    } catch (error) {
+      console.error("Diagram generation error:", error);
+      return res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to generate diagram" 
+      });
+    }
+  });
+
+  // Custom image generation endpoint
+  app.post("/api/generate-image", async (req: Request, res: Response) => {
+    try {
+      const { prompt, aspectRatio } = req.body;
+      
+      if (!prompt) {
+        return res.status(400).json({ error: "Prompt is required" });
+      }
+
+      console.log(`Generating custom image: ${prompt.substring(0, 50)}...`);
+      
+      const result = await generateCustomImage(prompt, aspectRatio);
+
+      if (!result.success) {
+        return res.status(500).json({ error: result.error });
+      }
+
+      return res.json({
+        success: true,
+        imageBase64: result.imageBase64,
+        mimeType: result.mimeType,
+        description: result.description
+      });
+
+    } catch (error) {
+      console.error("Image generation error:", error);
+      return res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to generate image" 
       });
     }
   });
