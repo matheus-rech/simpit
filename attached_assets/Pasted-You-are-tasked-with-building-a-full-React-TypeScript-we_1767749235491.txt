@@ -1,0 +1,55 @@
+You are tasked with building a full React + TypeScript web application called “NeuroSim” that functions as a serious game for neurosurgery residents. The goal is to simulate a transsphenoidal endonasal approach for pituitary adenoma resection, including navigation to the sphenoid sinus, identification of the sphenoid ostium, and management of complications. The application must be built from scratch, with a modern folder structure and clean separation between logic, UI components, services, and assets.
+
+1. **Project setup**
+   - Use `create-react-app` with the TypeScript template.
+   - Install the `@mediapipe/camera_utils` and `@mediapipe/hands` packages for hand tracking.
+   - The root folder should contain `public/sounds/` for audio files (use placeholder names like `collision.mp3`, `scope_click.mp3`, etc.).
+   - The `src/` directory should hold all components, services, and engines.
+
+2. **Game states and main application**
+   - Implement an `App` component that controls the game state via a `GameState` enum: `menu`, `calibrating`, `level_briefing`, `playing`, `paused`, `level_complete`, and `game_over`.
+   - Use React hooks (`useState`, `useEffect`, `useCallback`) to manage state, timers, and updates.
+   - When the game state changes to `playing`, initialize a timer (e.g., via `setInterval`) and load the anatomy for the current level.
+
+3. **Physics and hand tracking**
+   - Create an `engine` folder containing:
+     - `EndoscopePhysics.ts` to compute insertion depth, tip position, and angle based on hand position and rotation.
+     - `HandMapper.ts` to translate MediaPipe hand landmarks into your game’s coordinate system and handle calibration.
+     - `CollisionDetector.ts` to detect collisions between the endoscope tip and anatomical structures (e.g., nasal septum, middle turbinate, carotid artery). It should return collision objects with structure type and severity.
+     - `Vector3D.ts` as a simple 3D vector class for positions.
+   - Implement a `HandTracker` component that wraps MediaPipe Hands. It should provide callbacks: `onHandDetected` with the `HandsResults`, `onConfidenceChange` with a confidence score, and a `isCalibrating` flag.
+
+4. **UI components**
+   - **LevelSelector**: Display a grid of five levels (Nasal Navigation, Sphenoidotomy, Tumor Resection – Medial Wall Resection, Crisis Management, ICG Verification). Show title, description, difficulty, objectives, and lock later levels until the previous one is completed.
+   - **CalibrationWizard**: Guide the user through hand‑tracking calibration with several steps (hand detection, close range, far range, center position). Show progress bars for sample collection and allow cancellation.
+   - **EndoscopeView**: Provide a viewport to render the current endoscope position and display collision feedback (e.g., flash red border on collision). You can mock this with simple SVG or canvas; full 3D rendering is not required.
+   - **VitalsMonitor**: Show heart rate, blood pressure, estimated blood loss, and SpO₂ with color indicators based on thresholds.
+   - **ScopeControls**: Display the current scope angle (0°, 30°, 45°, 70°), depth as a bar with text, hand-tracking confidence, and icons for gestures (pinch, point, spread).
+   - **AttendingSurgeon**: A sidebar panel listing AI‑generated messages. Include an avatar image (`/attending-avatar.png`), the surgeon’s name (e.g., “Dr. Sarah Chen”), and message bubbles styled by type (`info`, `warning`, `praise`, `correction`) with appropriate icons.
+   - **Objective panel**: Show objectives (reach sphenoid sinus, identify sphenoid ostium, avoid mucosal trauma, complete in under 2 minutes) with progress and a completion bar.
+   - **Pause overlay**: When the user pauses the game, display options to resume or exit to the menu.
+   - **Level complete and game over screens**: Summarize performance (time, collisions, objectives, final score and grade) and show learning points after game over.
+
+5. **Services**
+   - **audioService.ts**: Preload sound files in the constructor; provide `play(soundName, volume?)`, `playLoop(soundName, volume?)`, `stop(soundName)`, and `toggleMute()` methods. Do not include any API keys; assume audio files exist in `public/sounds/`.
+   - **aiAttendingService.ts**: Implement a service with a method `getCoaching({ depth, collision, timeElapsed, objectives })`. Return a dummy string such as “Good progress. Keep your movements controlled.” If you choose to call a real API later, leave a comment placeholder; no API key should be required. Include a `resetConversation()` method to clear conversation history.
+
+6. **Game logic**
+   - Track the score using a `GameScore` interface with `timeElapsed`, `collisions`, `fatalCollisions`, `objectiveProgress`, and `efficiency`.
+   - In `updateEndoscopePosition`, update the endoscope state, detect collisions via `CollisionDetector`, update the vitals and score based on collision severity, and call `checkObjectives` to see if the level is complete.
+   - Implement `checkObjectives` so that when the insertion depth exceeds 9 cm the “reach sphenoid” objective is marked complete, and when the user uses a 30° scope between 5–8 cm the “identify ostium” objective is marked complete.
+   - Provide contextual coaching: send messages to the `AttendingSurgeon` panel based on depth, tremor (confidence < 0.6), or collisions, but avoid spamming messages (limit frequency to every 5 seconds).
+   - When the game finishes, calculate a final efficiency score (base 100 minus penalties for collisions and fatal collisions) and add bonuses for finishing under 2 minutes and avoiding scraping.
+
+7. **Styles**
+   - Use a dark navy background for the app (`#0a0e27`) with light text, gradients for primary buttons, and subtle glassmorphism effects (background blur and translucent panels).
+   - Use CSS Grid or Flexbox for layout: a main viewport and a right sidebar on large screens, and stack panels vertically on smaller screens. Provide responsive media queries for widths below 1400 px and below 1200 px.
+   - Include animations such as a pulse effect for ongoing data collection and a spinner for calibration.
+
+8. **Testing and documentation**
+   - Configure ESLint with `react-app` presets.
+   - Include a basic `package.json` with dependencies for React, MediaPipe and testing libraries.
+   - Provide comments explaining the purpose of each component and service.
+   - Include a `README.md` with setup instructions: run `npm install`, `npm start` to develop, and `npm run build` to create a production build.
+
+Avoid including any actual API keys or external service credentials. Use comments or placeholders for sections that would normally call out to external APIs. The resulting project should be fully functional in development with dummy AI coaching responses and locally loaded audio, ready for future enhancement with real AI or backend services.
