@@ -6,6 +6,9 @@ export interface CalibrationData {
   farRange: Vector3D;
   centerPosition: Vector3D;
   isCalibrated: boolean;
+  nearSet: boolean;
+  farSet: boolean;
+  centerSet: boolean;
 }
 
 export interface HandLandmark {
@@ -24,12 +27,17 @@ export class HandMapper {
   private samples: Vector3D[];
   private calibrationStep: 'idle' | 'close' | 'far' | 'center' | 'complete';
 
+  private lastHandPosition: Vector3D | null = null;
+
   constructor() {
     this.calibrationData = {
       closeRange: new Vector3D(0, 0, 0),
       farRange: new Vector3D(0, 0, 1),
       centerPosition: new Vector3D(0.5, 0.5, 0.5),
-      isCalibrated: false
+      isCalibrated: false,
+      nearSet: false,
+      farSet: false,
+      centerSet: false
     };
     this.samples = [];
     this.calibrationStep = 'idle';
@@ -52,6 +60,8 @@ export class HandMapper {
       y: (wrist.y + indexTip.y + middleTip.y) / 3,
       z: (wrist.z + indexTip.z + middleTip.z) / 3
     };
+
+    this.lastHandPosition = new Vector3D(handCenter.x, handCenter.y, handCenter.z);
 
     let mappedPosition: Vector3D;
     if (this.calibrationData.isCalibrated) {
@@ -112,11 +122,14 @@ export class HandMapper {
     this.calibrationStep = 'close';
     this.samples = [];
     this.calibrationData.isCalibrated = false;
+    this.calibrationData.nearSet = false;
+    this.calibrationData.farSet = false;
+    this.calibrationData.centerSet = false;
   }
 
-  addCalibrationSample(landmarks: HandLandmark[]): { step: string; progress: number; complete: boolean } {
+  addCalibrationSample(landmarks: HandLandmark[]): { step: string; progress: number; complete: boolean; stepComplete: boolean } {
     if (!landmarks || landmarks.length < 21) {
-      return { step: this.calibrationStep, progress: 0, complete: false };
+      return { step: this.calibrationStep, progress: 0, complete: false, stepComplete: false };
     }
 
     const wrist = landmarks[WRIST];
@@ -134,23 +147,26 @@ export class HandMapper {
       switch (this.calibrationStep) {
         case 'close':
           this.calibrationData.closeRange = avgPosition;
+          this.calibrationData.nearSet = true;
           this.calibrationStep = 'far';
           this.samples = [];
-          break;
+          return { step: 'far', progress: 100, complete: false, stepComplete: true };
         case 'far':
           this.calibrationData.farRange = avgPosition;
+          this.calibrationData.farSet = true;
           this.calibrationStep = 'center';
           this.samples = [];
-          break;
+          return { step: 'center', progress: 100, complete: false, stepComplete: true };
         case 'center':
           this.calibrationData.centerPosition = avgPosition;
+          this.calibrationData.centerSet = true;
           this.calibrationData.isCalibrated = true;
           this.calibrationStep = 'complete';
-          return { step: 'complete', progress: 100, complete: true };
+          return { step: 'complete', progress: 100, complete: true, stepComplete: true };
       }
     }
 
-    return { step: this.calibrationStep, progress, complete: false };
+    return { step: this.calibrationStep, progress, complete: false, stepComplete: false };
   }
 
   cancelCalibration(): void {
@@ -171,9 +187,58 @@ export class HandMapper {
       closeRange: new Vector3D(0, 0, 0),
       farRange: new Vector3D(0, 0, 1),
       centerPosition: new Vector3D(0.5, 0.5, 0.5),
-      isCalibrated: false
+      isCalibrated: false,
+      nearSet: false,
+      farSet: false,
+      centerSet: false
     };
     this.samples = [];
     this.calibrationStep = 'idle';
+    this.lastHandPosition = null;
+  }
+
+  setNearInstant(): boolean {
+    if (!this.lastHandPosition) return false;
+    this.calibrationData.closeRange = this.lastHandPosition.clone();
+    this.calibrationData.nearSet = true;
+    this.checkCalibrationComplete();
+    return true;
+  }
+
+  setFarInstant(): boolean {
+    if (!this.lastHandPosition) return false;
+    this.calibrationData.farRange = this.lastHandPosition.clone();
+    this.calibrationData.farSet = true;
+    this.checkCalibrationComplete();
+    return true;
+  }
+
+  setCenterInstant(): boolean {
+    if (!this.lastHandPosition) return false;
+    this.calibrationData.centerPosition = this.lastHandPosition.clone();
+    this.calibrationData.centerSet = true;
+    this.checkCalibrationComplete();
+    return true;
+  }
+
+  private checkCalibrationComplete(): void {
+    const { nearSet, farSet, centerSet } = this.calibrationData;
+    if (nearSet && farSet && centerSet) {
+      this.calibrationData.isCalibrated = true;
+      this.calibrationStep = 'complete';
+    }
+  }
+
+  getCalibrationStatus(): { nearSet: boolean; farSet: boolean; centerSet: boolean; isCalibrated: boolean } {
+    return {
+      nearSet: this.calibrationData.nearSet,
+      farSet: this.calibrationData.farSet,
+      centerSet: this.calibrationData.centerSet,
+      isCalibrated: this.calibrationData.isCalibrated
+    };
+  }
+
+  hasHandDetected(): boolean {
+    return this.lastHandPosition !== null;
   }
 }

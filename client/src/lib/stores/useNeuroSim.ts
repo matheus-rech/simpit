@@ -96,6 +96,10 @@ export interface NeuroSimState {
   currentGesture: GestureType;
   pinchStrength: number;
   
+  isCalibrationSampling: boolean;
+  calibrationProgress: number;
+  calibrationStepComplete: boolean;
+  
   metrics: MWCSMetrics;
   metricsSummary: MetricsSummary | null;
   
@@ -140,6 +144,11 @@ export interface NeuroSimState {
   
   updateGesture: (landmarks: any[]) => void;
   setInstrument: (instrument: SurgicalInstrument) => void;
+  
+  startCalibrationSampling: () => void;
+  stopCalibrationSampling: () => void;
+  resetCalibrationStep: () => void;
+  addCalibrationSampleFromLandmarks: (landmarks: any[]) => { complete: boolean; progress: number; stepComplete: boolean };
 }
 
 const INITIAL_LEVELS: LevelData[] = [
@@ -274,6 +283,10 @@ export const useNeuroSim = create<NeuroSimState>()(
     currentGesture: 'none',
     pinchStrength: 0,
     
+    isCalibrationSampling: false,
+    calibrationProgress: 0,
+    calibrationStepComplete: false,
+    
     metrics: new MWCSMetrics(),
     metricsSummary: null,
     
@@ -323,6 +336,9 @@ export const useNeuroSim = create<NeuroSimState>()(
         currentInstrument: 'endoscope',
         currentGesture: 'none',
         pinchStrength: 0,
+        isCalibrationSampling: false,
+        calibrationProgress: 0,
+        calibrationStepComplete: false,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -583,6 +599,9 @@ export const useNeuroSim = create<NeuroSimState>()(
         coachingMessages: [],
         currentCollision: null,
         metricsSummary: null,
+        isCalibrationSampling: false,
+        calibrationProgress: 0,
+        calibrationStepComplete: false,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -683,6 +702,42 @@ export const useNeuroSim = create<NeuroSimState>()(
         get().markDopplerUsed();
       }
       set({ currentInstrument: instrument });
+    },
+    
+    startCalibrationSampling: () => {
+      set({ 
+        isCalibrationSampling: true, 
+        calibrationProgress: 0,
+        calibrationStepComplete: false
+      });
+    },
+    
+    stopCalibrationSampling: () => {
+      set({ isCalibrationSampling: false });
+    },
+    
+    resetCalibrationStep: () => {
+      set({ 
+        calibrationStepComplete: false,
+        calibrationProgress: 0
+      });
+    },
+    
+    addCalibrationSampleFromLandmarks: (landmarks: any[]) => {
+      const result = get().handMapper.addCalibrationSample(landmarks);
+      const progress = result.progress;
+      const stepComplete = result.stepComplete;
+      
+      set({ 
+        calibrationProgress: progress,
+        calibrationStepComplete: stepComplete
+      });
+      
+      if (stepComplete) {
+        set({ isCalibrationSampling: false });
+      }
+      
+      return { complete: result.complete, progress, stepComplete };
     }
   }))
 );

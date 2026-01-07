@@ -25,7 +25,7 @@ export function HandTracker({
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { updateEndoscope, handMapper, gameState, updateGesture } = useNeuroSim();
+  const { updateEndoscope, handMapper, gameState, updateGesture, isCalibrationSampling, addCalibrationSampleFromLandmarks } = useNeuroSim();
 
   const processResults = useCallback((results: Results) => {
     if (!canvasRef.current) return;
@@ -39,6 +39,10 @@ export function HandTracker({
       const landmarks = results.multiHandLandmarks[0];
       
       updateGesture(landmarks as any);
+      
+      if (isCalibrationSampling) {
+        addCalibrationSampleFromLandmarks(landmarks as any);
+      }
       
       ctx.strokeStyle = '#00ffff';
       ctx.lineWidth = 2;
@@ -88,7 +92,7 @@ export function HandTracker({
     } else {
       onConfidenceChange?.(0);
     }
-  }, [handMapper, updateEndoscope, gameState, isCalibrating, onHandDetected, onConfidenceChange]);
+  }, [handMapper, updateEndoscope, gameState, isCalibrating, onHandDetected, onConfidenceChange, isCalibrationSampling, addCalibrationSampleFromLandmarks]);
 
   useEffect(() => {
     if (!enabled) return;
