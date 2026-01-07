@@ -1,7 +1,7 @@
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, X, Play, Crosshair, AlertTriangle, Layers, CheckCircle } from 'lucide-react';
-import drJpAvatar from '@assets/generated_images/dr_jp_stylized_avatar_portrait.png';
+import drJpAvatar from '@/assets/generated_images/dr_jp_stylized_avatar_portrait.png';
 
 const TUTORIAL_STEPS = [
   {
