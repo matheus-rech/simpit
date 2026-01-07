@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Button } from '@/components/ui/button';
-import { Trophy, Star, Clock, Target, AlertTriangle, ArrowRight, Home, RotateCcw } from 'lucide-react';
+import { Trophy, Star, Clock, Target, AlertTriangle, ArrowRight, Home, RotateCcw, PlayCircle, Hand } from 'lucide-react';
+import { ProcedureReplay } from '../components/ProcedureReplay';
 
 const GRADE_COLORS = {
   'A': 'text-green-400',
@@ -19,9 +21,10 @@ const GRADE_MESSAGES = {
 };
 
 export function LevelComplete() {
-  const { score, currentLevel, levels, setGameState, startLevel, selectLevel } = useNeuroSim();
+  const { score, currentLevel, levels, setGameState, startLevel, selectLevel, replayFrames } = useNeuroSim();
   const level = levels.find(l => l.id === currentLevel);
   const nextLevel = levels.find(l => l.id === currentLevel + 1);
+  const [showReplay, setShowReplay] = useState(false);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -96,6 +99,21 @@ export function LevelComplete() {
               {score.collisions}
             </div>
           </div>
+
+          <div className="p-4 rounded-lg bg-slate-800/50 border border-slate-700 col-span-2">
+            <div className="flex items-center gap-2 text-slate-400 text-sm mb-1">
+              <Hand size={16} />
+              <span>Hand Steadiness</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className={`text-2xl font-bold ${score.steadiness >= 80 ? 'text-green-400' : score.steadiness >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
+                {Math.round(score.steadiness)}%
+              </div>
+              <div className="text-sm text-slate-400">
+                {score.steadiness >= 80 ? 'Excellent control' : score.steadiness >= 50 ? 'Moderate tremor' : 'Excessive movement'}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -109,14 +127,27 @@ export function LevelComplete() {
             </Button>
           )}
 
-          <Button
-            variant="outline"
-            onClick={startLevel}
-            className="w-full h-12 border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white"
-          >
-            <RotateCcw className="mr-2" size={20} />
-            Retry Level
-          </Button>
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              onClick={startLevel}
+              className="flex-1 h-12 border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white"
+            >
+              <RotateCcw className="mr-2" size={20} />
+              Retry
+            </Button>
+
+            {replayFrames.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => setShowReplay(true)}
+                className="flex-1 h-12 border-cyan-600 text-cyan-300 hover:bg-cyan-800/30 hover:text-white"
+              >
+                <PlayCircle className="mr-2" size={20} />
+                Review
+              </Button>
+            )}
+          </div>
 
           <Button
             variant="ghost"
@@ -128,6 +159,8 @@ export function LevelComplete() {
           </Button>
         </div>
       </div>
+      
+      {showReplay && <ProcedureReplay onClose={() => setShowReplay(false)} />}
     </div>
   );
 }

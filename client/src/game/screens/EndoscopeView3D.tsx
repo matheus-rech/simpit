@@ -288,6 +288,104 @@ function SellaTurcica() {
   );
 }
 
+function CavernousSinusWall({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.7 : 0.7;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { currentCollision, endoscopeState } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8 && 
+                   Math.abs(endoscopeState.tipPosition.x - (side === 'left' ? -0.7 : 0.7)) < 0.5;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshPhysicalMaterial;
+    if (isNearby) {
+      material.emissiveIntensity = 0.2 + Math.sin(clock.elapsedTime * 3) * 0.1;
+    } else {
+      material.emissiveIntensity = 0.05;
+    }
+  });
+  
+  return (
+    <group position={[x, 0.1, -9.5]}>
+      <mesh ref={meshRef}>
+        <boxGeometry args={[0.15, 1.2, 1.5]} />
+        <meshPhysicalMaterial 
+          color="#aa6666"
+          emissive="#ff4444"
+          emissiveIntensity={0.05}
+          roughness={0.7}
+          clearcoat={0.2}
+          clearcoatRoughness={0.6}
+        />
+      </mesh>
+      {isNearby && (
+        <pointLight color="#ff6666" intensity={0.3} distance={1} />
+      )}
+    </group>
+  );
+}
+
+function TumorMass() {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 9;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const scale = 1 + Math.sin(clock.elapsedTime * 0.5) * 0.02;
+    meshRef.current.scale.set(scale, scale, scale);
+  });
+  
+  return (
+    <group position={[0, 0.15, -10.5]}>
+      <mesh ref={meshRef}>
+        <sphereGeometry args={[0.45, 20, 20]} />
+        <meshPhysicalMaterial 
+          color="#996677"
+          roughness={0.6}
+          clearcoat={0.15}
+          clearcoatRoughness={0.7}
+          sheen={0.3}
+          sheenColor="#cc8899"
+        />
+      </mesh>
+      <mesh position={[-0.25, 0.1, 0.2]}>
+        <sphereGeometry args={[0.2, 12, 12]} />
+        <meshPhysicalMaterial 
+          color="#aa7788"
+          roughness={0.65}
+          clearcoat={0.1}
+        />
+      </mesh>
+      <mesh position={[0.2, -0.15, 0.15]}>
+        <sphereGeometry args={[0.18, 12, 12]} />
+        <meshPhysicalMaterial 
+          color="#887766"
+          roughness={0.7}
+        />
+      </mesh>
+      {isNearby && (
+        <pointLight color="#aa6677" intensity={0.2} distance={1.5} />
+      )}
+    </group>
+  );
+}
+
+function CavernousSinusLabel() {
+  const { endoscopeState } = useNeuroSim();
+  const isVisible = endoscopeState.insertionDepth > 8;
+  
+  if (!isVisible) return null;
+  
+  return (
+    <group position={[0, 0.8, -9.5]}>
+      <pointLight color="#00ffff" intensity={0.2} distance={0.8} />
+    </group>
+  );
+}
+
 function SuperiorTurbinate({ side }: { side: 'left' | 'right' }) {
   const x = side === 'left' ? -0.4 : 0.4;
   
@@ -591,6 +689,11 @@ function Scene() {
       <OpticNerve side="right" />
       <PituitaryFossa />
       <SellaTurcica />
+      
+      <CavernousSinusWall side="left" />
+      <CavernousSinusWall side="right" />
+      <TumorMass />
+      <CavernousSinusLabel />
       
       <BloodParticles />
       <Crosshair />

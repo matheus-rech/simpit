@@ -7,6 +7,8 @@ import { AttendingSurgeon } from '../components/AttendingSurgeon';
 import { ObjectivePanel } from '../components/ObjectivePanel';
 import { HandTracker } from '../components/HandTracker';
 import { KeyboardGameControls, ControlsHelp } from '../components/KeyboardControls';
+import { SteadinessIndicator } from '../components/SteadinessIndicator';
+import { IcaInjuryOverlay } from '../components/IcaInjuryOverlay';
 import { PauseOverlay } from './PauseOverlay';
 import { aiAttendingService } from '@/services/aiAttendingService';
 import { audioService } from '@/services/audioService';
@@ -137,6 +139,7 @@ export function GameScreen() {
 
         <div className="lg:w-80 xl:w-96 flex flex-col gap-4 overflow-y-auto">
           <VitalsMonitor />
+          <SteadinessIndicator />
           <ScopeControls />
           <ObjectivePanel />
           <AttendingSurgeon />
@@ -157,6 +160,7 @@ export function GameScreen() {
       </div>
 
       {gameState === 'paused' && <PauseOverlay />}
+      <IcaInjuryOverlay />
     </div>
   );
 }

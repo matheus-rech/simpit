@@ -48,7 +48,23 @@ export interface GameScore {
   fatalCollisions: number;
   objectiveProgress: number;
   efficiency: number;
+  steadiness: number;
   grade: 'A' | 'B' | 'C' | 'D' | 'F';
+}
+
+export interface ReplayFrame {
+  timestamp: number;
+  tipPosition: { x: number; y: number; z: number };
+  insertionDepth: number;
+  scopeAngle: number;
+  collision: boolean;
+}
+
+export interface TremorData {
+  samples: number[];
+  averageTremor: number;
+  steadinessScore: number;
+  isExcessive: boolean;
 }
 
 export interface NeuroSimState {
@@ -65,6 +81,12 @@ export interface NeuroSimState {
   
   currentCollision: Collision | null;
   coachingMessages: CoachingMessage[];
+  
+  tremorData: TremorData;
+  replayFrames: ReplayFrame[];
+  isReplaying: boolean;
+  replayIndex: number;
+  icaInjuryActive: boolean;
   
   physics: EndoscopePhysics;
   handMapper: HandMapper;
@@ -91,13 +113,21 @@ export interface NeuroSimState {
   updateTimer: () => void;
   resetGame: () => void;
   unlockLevel: (levelId: number) => void;
+  
+  updateTremor: (velocity: number) => void;
+  recordReplayFrame: () => void;
+  startReplay: () => void;
+  stopReplay: () => void;
+  setReplayIndex: (index: number) => void;
+  triggerIcaInjury: () => void;
+  clearIcaInjury: () => void;
 }
 
 const INITIAL_LEVELS: LevelData[] = [
   {
     id: 1,
     title: 'Nasal Navigation',
-    description: 'Navigate through the nasal cavity to reach the sphenoid sinus without causing mucosal trauma.',
+    description: 'Navigate through the nasal cavity to reach the sphenoid sinus without causing mucosal trauma. Master endoscope control and hand steadiness.',
     difficulty: 'Beginner',
     objectives: [
       { id: 'reach_sphenoid', title: 'Reach Sphenoid Sinus', description: 'Navigate to the sphenoid sinus (>9cm depth)', completed: false, progress: 0 },
@@ -111,7 +141,7 @@ const INITIAL_LEVELS: LevelData[] = [
   {
     id: 2,
     title: 'Sphenoidotomy',
-    description: 'Identify and safely open the sphenoid ostium while avoiding the carotid arteries.',
+    description: 'Identify and safely open the sphenoid ostium. Recognize the carotid prominences on the lateral sphenoid walls.',
     difficulty: 'Intermediate',
     objectives: [
       { id: 'identify_ostium', title: 'Identify Sphenoid Ostium', description: 'Use 30° scope between 5-8cm depth', completed: false, progress: 0 },
@@ -124,13 +154,13 @@ const INITIAL_LEVELS: LevelData[] = [
   },
   {
     id: 3,
-    title: 'Tumor Resection',
-    description: 'Perform medial wall resection to access the pituitary adenoma.',
+    title: 'Medial Wall Cavernous Sinus Resection',
+    description: 'Identify the medial wall of the cavernous sinus and safely resect pituitary adenoma with cavernous sinus invasion. Critical landmark: carotid prominence.',
     difficulty: 'Advanced',
     objectives: [
-      { id: 'access_tumor', title: 'Access Tumor Site', description: 'Navigate to the pituitary region', completed: false, progress: 0 },
-      { id: 'preserve_structures', title: 'Preserve Critical Structures', description: 'Avoid optic nerve and carotid injury', completed: false, progress: 100 },
-      { id: 'complete_resection', title: 'Complete Resection', description: 'Successfully resect the tumor', completed: false, progress: 0 },
+      { id: 'access_tumor', title: 'Identify Cavernous Sinus', description: 'Locate medial wall of cavernous sinus', completed: false, progress: 0 },
+      { id: 'preserve_structures', title: 'Preserve Carotid Artery', description: 'Avoid ICA injury during resection', completed: false, progress: 100 },
+      { id: 'complete_resection', title: 'Complete Tumor Resection', description: 'Resect adenoma from cavernous sinus', completed: false, progress: 0 },
     ],
     unlocked: false,
     completed: false,
@@ -138,13 +168,13 @@ const INITIAL_LEVELS: LevelData[] = [
   },
   {
     id: 4,
-    title: 'Crisis Management',
-    description: 'Manage surgical complications including bleeding and anatomical variants.',
+    title: 'ICA Injury Management',
+    description: 'Recognize and manage catastrophic ICA injury. Learn emergency hemostasis techniques and when to abort the procedure.',
     difficulty: 'Expert',
     objectives: [
-      { id: 'control_bleeding', title: 'Control Bleeding', description: 'Manage any bleeding complications', completed: false, progress: 0 },
-      { id: 'maintain_vitals', title: 'Maintain Stable Vitals', description: 'Keep patient vitals within safe range', completed: false, progress: 100 },
-      { id: 'complete_procedure', title: 'Complete Procedure', description: 'Successfully complete the surgery', completed: false, progress: 0 },
+      { id: 'control_bleeding', title: 'Apply Hemostasis', description: 'Control arterial hemorrhage', completed: false, progress: 0 },
+      { id: 'maintain_vitals', title: 'Maintain Patient Stability', description: 'Keep vitals within safe range', completed: false, progress: 100 },
+      { id: 'complete_procedure', title: 'Abort Safely', description: 'Complete emergency protocol', completed: false, progress: 0 },
     ],
     unlocked: false,
     completed: false,
@@ -153,12 +183,12 @@ const INITIAL_LEVELS: LevelData[] = [
   {
     id: 5,
     title: 'ICG Verification',
-    description: 'Use ICG fluorescence to verify complete tumor removal and vascular integrity.',
+    description: 'Use ICG fluorescence to verify complete tumor removal and confirm carotid artery integrity post-resection.',
     difficulty: 'Expert',
     objectives: [
-      { id: 'icg_injection', title: 'Perform ICG Injection', description: 'Properly administer ICG contrast', completed: false, progress: 0 },
-      { id: 'verify_resection', title: 'Verify Complete Resection', description: 'Confirm no residual tumor', completed: false, progress: 0 },
-      { id: 'check_vasculature', title: 'Check Vascular Integrity', description: 'Verify carotid and pituitary blood flow', completed: false, progress: 0 },
+      { id: 'icg_injection', title: 'Administer ICG', description: 'Properly administer ICG contrast', completed: false, progress: 0 },
+      { id: 'verify_resection', title: 'Confirm Complete Resection', description: 'No residual tumor in cavernous sinus', completed: false, progress: 0 },
+      { id: 'check_vasculature', title: 'Verify ICA Integrity', description: 'Confirm carotid blood flow', completed: false, progress: 0 },
     ],
     unlocked: false,
     completed: false,
@@ -180,7 +210,15 @@ const INITIAL_SCORE: GameScore = {
   fatalCollisions: 0,
   objectiveProgress: 0,
   efficiency: 100,
+  steadiness: 100,
   grade: 'A'
+};
+
+const INITIAL_TREMOR: TremorData = {
+  samples: [],
+  averageTremor: 0,
+  steadinessScore: 100,
+  isExcessive: false
 };
 
 export const useNeuroSim = create<NeuroSimState>()(
@@ -204,6 +242,12 @@ export const useNeuroSim = create<NeuroSimState>()(
     
     currentCollision: null,
     coachingMessages: [],
+    
+    tremorData: INITIAL_TREMOR,
+    replayFrames: [],
+    isReplaying: false,
+    replayIndex: 0,
+    icaInjuryActive: false,
     
     physics: new EndoscopePhysics(),
     handMapper: new HandMapper(),
@@ -240,6 +284,11 @@ export const useNeuroSim = create<NeuroSimState>()(
         coachingMessages: [],
         currentCollision: null,
         levels: updatedLevels,
+        tremorData: INITIAL_TREMOR,
+        replayFrames: [],
+        isReplaying: false,
+        replayIndex: 0,
+        icaInjuryActive: false,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -276,11 +325,16 @@ export const useNeuroSim = create<NeuroSimState>()(
         handConfidence: handInput.confidence
       });
       
+      const velocity = newState.velocity.magnitude();
+      get().updateTremor(velocity);
+      get().recordReplayFrame();
+      
       if (collision) {
         get().updateVitals(collision);
         
         if (collision.isFatal) {
-          get().gameOver();
+          get().triggerIcaInjury();
+          setTimeout(() => get().gameOver(), 2000);
         }
       }
       
@@ -489,6 +543,48 @@ export const useNeuroSim = create<NeuroSimState>()(
           l.id === levelId ? { ...l, unlocked: true } : l
         )
       }));
-    }
+    },
+    
+    updateTremor: (velocity) => {
+      const { tremorData, score } = get();
+      const maxSamples = 60;
+      const newSamples = [...tremorData.samples, velocity].slice(-maxSamples);
+      const avgTremor = newSamples.reduce((a, b) => a + b, 0) / newSamples.length;
+      const steadinessScore = Math.max(0, 100 - avgTremor * 200);
+      const isExcessive = avgTremor > 0.3;
+      
+      set({
+        tremorData: {
+          samples: newSamples,
+          averageTremor: avgTremor,
+          steadinessScore,
+          isExcessive
+        },
+        score: { ...score, steadiness: steadinessScore }
+      });
+    },
+    
+    recordReplayFrame: () => {
+      const { endoscopeState, scopeAngle, currentCollision, replayFrames, score } = get();
+      const frame: ReplayFrame = {
+        timestamp: score.timeElapsed,
+        tipPosition: {
+          x: endoscopeState.tipPosition.x,
+          y: endoscopeState.tipPosition.y,
+          z: endoscopeState.tipPosition.z
+        },
+        insertionDepth: endoscopeState.insertionDepth,
+        scopeAngle,
+        collision: currentCollision !== null
+      };
+      set({ replayFrames: [...replayFrames, frame] });
+    },
+    
+    startReplay: () => set({ isReplaying: true, replayIndex: 0 }),
+    stopReplay: () => set({ isReplaying: false, replayIndex: 0 }),
+    setReplayIndex: (index) => set({ replayIndex: index }),
+    
+    triggerIcaInjury: () => set({ icaInjuryActive: true }),
+    clearIcaInjury: () => set({ icaInjuryActive: false })
   }))
 );
