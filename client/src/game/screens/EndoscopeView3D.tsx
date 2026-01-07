@@ -1,6 +1,8 @@
 import { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
+import { EffectComposer, Vignette, Bloom, ChromaticAberration, Noise } from '@react-three/postprocessing';
+import { BlendFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 
@@ -14,16 +16,20 @@ function NasalTunnel() {
       new THREE.Vector3(0, 0.2, -8),
       new THREE.Vector3(0, 0.3, -12),
     ]);
-    return new THREE.TubeGeometry(path, 64, 1.2, 16, false);
+    return new THREE.TubeGeometry(path, 64, 1.2, 24, false);
   }, []);
 
   return (
     <mesh ref={tunnelRef} geometry={geometry}>
-      <meshStandardMaterial 
+      <meshPhysicalMaterial 
         color="#ffb3a7" 
         side={THREE.BackSide}
-        roughness={0.8}
-        metalness={0.1}
+        roughness={0.85}
+        metalness={0.05}
+        clearcoat={0.1}
+        clearcoatRoughness={0.8}
+        sheen={0.3}
+        sheenColor="#ff9999"
       />
     </mesh>
   );
@@ -87,15 +93,26 @@ function AnatomyStructure({
 
 function InferiorTurbinate({ side }: { side: 'left' | 'right' }) {
   const x = side === 'left' ? -0.6 : 0.6;
+  const meshRef = useRef<THREE.Mesh>(null);
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshPhysicalMaterial;
+    material.sheenColor.setHSL(0, 0.4, 0.5 + Math.sin(clock.elapsedTime * 0.5) * 0.05);
+  });
   
   return (
     <group position={[x, -0.2, -2]}>
-      <mesh>
-        <capsuleGeometry args={[0.15, 0.8, 8, 16]} />
-        <meshStandardMaterial 
+      <mesh ref={meshRef}>
+        <capsuleGeometry args={[0.15, 0.8, 12, 20]} />
+        <meshPhysicalMaterial 
           color="#ff9999"
-          roughness={0.8}
-          metalness={0.1}
+          roughness={0.75}
+          metalness={0.05}
+          clearcoat={0.15}
+          clearcoatRoughness={0.7}
+          sheen={0.4}
+          sheenColor="#ffaaaa"
         />
       </mesh>
     </group>
@@ -108,11 +125,15 @@ function MiddleTurbinate({ side }: { side: 'left' | 'right' }) {
   return (
     <group position={[x, 0.2, -3]}>
       <mesh rotation={[0, 0, side === 'left' ? 0.3 : -0.3]}>
-        <capsuleGeometry args={[0.12, 0.6, 8, 16]} />
-        <meshStandardMaterial 
+        <capsuleGeometry args={[0.12, 0.6, 12, 20]} />
+        <meshPhysicalMaterial 
           color="#ffaaaa"
-          roughness={0.8}
-          metalness={0.1}
+          roughness={0.78}
+          metalness={0.05}
+          clearcoat={0.12}
+          clearcoatRoughness={0.75}
+          sheen={0.35}
+          sheenColor="#ffbbbb"
         />
       </mesh>
     </group>
@@ -267,6 +288,176 @@ function SellaTurcica() {
   );
 }
 
+function SuperiorTurbinate({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.4 : 0.4;
+  
+  return (
+    <group position={[x, 0.4, -3.5]}>
+      <mesh rotation={[0, 0, side === 'left' ? 0.2 : -0.2]}>
+        <capsuleGeometry args={[0.08, 0.4, 6, 12]} />
+        <meshStandardMaterial 
+          color="#ffbbbb"
+          roughness={0.85}
+          metalness={0.05}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function SphenoethmoidalRecess() {
+  return (
+    <group position={[0, 0.5, -4.5]}>
+      <mesh>
+        <sphereGeometry args={[0.25, 12, 12]} />
+        <meshStandardMaterial 
+          color="#dd8888"
+          roughness={0.9}
+          transparent
+          opacity={0.7}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function PosteriorNasalArtery({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.7 : 0.7;
+  const meshRef = useRef<THREE.Mesh>(null);
+  
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x, -0.1, -3),
+      new THREE.Vector3(x * 0.9, 0, -3.5),
+      new THREE.Vector3(x * 0.8, 0.1, -4),
+      new THREE.Vector3(x * 0.7, 0.15, -4.5),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 20, 0.03, 8, false);
+  }, [curve]);
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    material.emissiveIntensity = 0.2 + Math.sin(clock.elapsedTime * 3) * 0.1;
+  });
+
+  return (
+    <mesh ref={meshRef} geometry={geometry}>
+      <meshStandardMaterial 
+        color="#aa3333"
+        emissive="#ff0000"
+        emissiveIntensity={0.2}
+        roughness={0.7}
+      />
+    </mesh>
+  );
+}
+
+function Choana() {
+  return (
+    <group position={[0, 0, -5]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.5, 0.05, 8, 24]} />
+        <meshStandardMaterial 
+          color="#996666"
+          roughness={0.8}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function BloodParticles() {
+  const { currentCollision, endoscopeState } = useNeuroSim();
+  const pointsRef = useRef<THREE.Points>(null);
+  const particleCount = 60;
+  
+  const particles = useMemo(() => {
+    const positions = new Float32Array(particleCount * 3);
+    const velocities = new Float32Array(particleCount * 3);
+    const ages = new Float32Array(particleCount);
+    
+    for (let i = 0; i < particleCount; i++) {
+      positions[i * 3] = 0;
+      positions[i * 3 + 1] = 0;
+      positions[i * 3 + 2] = 0;
+      velocities[i * 3] = (Math.random() - 0.5) * 0.02;
+      velocities[i * 3 + 1] = -Math.random() * 0.02 - 0.01;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.02;
+      ages[i] = -1;
+    }
+    
+    return { positions, velocities, ages };
+  }, []);
+  
+  const spawnIndex = useRef(0);
+  
+  useFrame(({ clock }) => {
+    if (!pointsRef.current) return;
+    
+    const positions = pointsRef.current.geometry.attributes.position.array as Float32Array;
+    
+    if (currentCollision && currentCollision.severity !== 'none' && currentCollision.severity !== 'minor') {
+      const depth = endoscopeState.insertionDepth;
+      const tipX = endoscopeState.tipPosition.x * 0.3;
+      const tipY = -endoscopeState.tipPosition.y * 0.3;
+      
+      for (let j = 0; j < 3; j++) {
+        const i = spawnIndex.current;
+        positions[i * 3] = tipX + (Math.random() - 0.5) * 0.1;
+        positions[i * 3 + 1] = tipY + (Math.random() - 0.5) * 0.1;
+        positions[i * 3 + 2] = -depth - 0.2;
+        particles.ages[i] = 0;
+        particles.velocities[i * 3] = (Math.random() - 0.5) * 0.03;
+        particles.velocities[i * 3 + 1] = -Math.random() * 0.02 - 0.005;
+        particles.velocities[i * 3 + 2] = (Math.random() - 0.5) * 0.02;
+        spawnIndex.current = (spawnIndex.current + 1) % particleCount;
+      }
+    }
+    
+    for (let i = 0; i < particleCount; i++) {
+      if (particles.ages[i] >= 0) {
+        positions[i * 3] += particles.velocities[i * 3];
+        positions[i * 3 + 1] += particles.velocities[i * 3 + 1];
+        positions[i * 3 + 2] += particles.velocities[i * 3 + 2];
+        particles.ages[i] += 0.016;
+        
+        if (particles.ages[i] > 2) {
+          positions[i * 3] = 100;
+          positions[i * 3 + 1] = 100;
+          positions[i * 3 + 2] = 100;
+          particles.ages[i] = -1;
+        }
+      }
+    }
+    
+    pointsRef.current.geometry.attributes.position.needsUpdate = true;
+  });
+
+  return (
+    <points ref={pointsRef}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={particleCount}
+          array={particles.positions}
+          itemSize={3}
+        />
+      </bufferGeometry>
+      <pointsMaterial 
+        color="#cc0000"
+        size={0.02}
+        transparent
+        opacity={0.8}
+        sizeAttenuation
+      />
+    </points>
+  );
+}
+
 function EndoscopeLight() {
   const { endoscopeState } = useNeuroSim();
   const lightRef = useRef<THREE.SpotLight>(null);
@@ -382,7 +573,14 @@ function Scene() {
       <InferiorTurbinate side="right" />
       <MiddleTurbinate side="left" />
       <MiddleTurbinate side="right" />
+      <SuperiorTurbinate side="left" />
+      <SuperiorTurbinate side="right" />
       <NasalSeptum />
+      
+      <SphenoethmoidalRecess />
+      <PosteriorNasalArtery side="left" />
+      <PosteriorNasalArtery side="right" />
+      <Choana />
       
       <SphenoidOstium />
       <SphenoidSinus />
@@ -394,6 +592,7 @@ function Scene() {
       <PituitaryFossa />
       <SellaTurcica />
       
+      <BloodParticles />
       <Crosshair />
     </>
   );
@@ -569,6 +768,22 @@ export function EndoscopeView3D() {
         style={{ background: '#0a0505' }}
       >
         <Scene />
+        <EffectComposer enableNormalPass={false}>
+          <Vignette eskil={false} offset={0.1} darkness={1.1} />
+          <Bloom 
+            intensity={0.5} 
+            luminanceThreshold={0.2} 
+            luminanceSmoothing={0.9} 
+            height={300} 
+          />
+          <ChromaticAberration
+            blendFunction={BlendFunction.NORMAL}
+            offset={new THREE.Vector2(0.001, 0.001)}
+            radialModulation={false}
+            modulationOffset={0.15}
+          />
+          <Noise opacity={0.05} />
+        </EffectComposer>
       </Canvas>
       
       <DepthIndicator />
