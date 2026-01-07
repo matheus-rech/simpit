@@ -328,18 +328,30 @@ function CavernousSinusWall({ side }: { side: 'left' | 'right' }) {
 
 function TumorMass() {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { endoscopeState } = useNeuroSim();
+  const leftExtRef = useRef<THREE.Mesh>(null);
+  const rightExtRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState, currentLevel: levelNumber } = useNeuroSim();
   
   const isNearby = endoscopeState.insertionDepth > 9;
   
   useFrame(({ clock }) => {
-    if (!meshRef.current) return;
-    const scale = 1 + Math.sin(clock.elapsedTime * 0.5) * 0.02;
-    meshRef.current.scale.set(scale, scale, scale);
+    if (meshRef.current) {
+      const scale = 1 + Math.sin(clock.elapsedTime * 0.5) * 0.02;
+      meshRef.current.scale.set(scale, scale, scale);
+    }
+    if (leftExtRef.current) {
+      const material = leftExtRef.current.material as THREE.MeshPhysicalMaterial;
+      material.emissiveIntensity = 0.15 + Math.sin(clock.elapsedTime * 1.5) * 0.1;
+    }
+    if (rightExtRef.current) {
+      const material = rightExtRef.current.material as THREE.MeshPhysicalMaterial;
+      material.emissiveIntensity = 0.15 + Math.sin(clock.elapsedTime * 1.5 + Math.PI) * 0.1;
+    }
   });
   
   return (
     <group position={[0, 0.15, -10.5]}>
+      {/* Main tumor body */}
       <mesh ref={meshRef}>
         <sphereGeometry args={[0.45, 20, 20]} />
         <meshPhysicalMaterial 
@@ -351,6 +363,8 @@ function TumorMass() {
           sheenColor="#cc8899"
         />
       </mesh>
+      
+      {/* Tumor lobules */}
       <mesh position={[-0.25, 0.1, 0.2]}>
         <sphereGeometry args={[0.2, 12, 12]} />
         <meshPhysicalMaterial 
@@ -366,6 +380,62 @@ function TumorMass() {
           roughness={0.7}
         />
       </mesh>
+      
+      {/* LEFT Cavernous Sinus Extension - Knosp Grade 3A (superior) */}
+      <mesh ref={leftExtRef} position={[-0.55, 0.15, 0.1]}>
+        <sphereGeometry args={[0.22, 12, 12]} />
+        <meshPhysicalMaterial 
+          color="#aa5566"
+          emissive="#ff4466"
+          emissiveIntensity={0.15}
+          roughness={0.55}
+          clearcoat={0.2}
+          sheen={0.4}
+          sheenColor="#cc6688"
+        />
+      </mesh>
+      {/* Left extension finger toward ICA */}
+      <mesh position={[-0.68, 0.1, 0]}>
+        <sphereGeometry args={[0.12, 8, 8]} />
+        <meshPhysicalMaterial 
+          color="#995566"
+          emissive="#cc4455"
+          emissiveIntensity={0.1}
+          roughness={0.6}
+        />
+      </mesh>
+      
+      {/* RIGHT Cavernous Sinus Extension - Knosp Grade 2 (medial) */}
+      <mesh ref={rightExtRef} position={[0.5, 0.05, 0.05]}>
+        <sphereGeometry args={[0.18, 12, 12]} />
+        <meshPhysicalMaterial 
+          color="#996677"
+          emissive="#ff5577"
+          emissiveIntensity={0.1}
+          roughness={0.6}
+          clearcoat={0.15}
+        />
+      </mesh>
+      
+      {/* Tumor invasion into medial CS wall - Target for resection */}
+      {(levelNumber ?? 1) >= 3 && (
+        <>
+          {/* Medial wall tumor invasion zone - highlighted for Level 3 */}
+          <mesh position={[-0.45, 0.2, 0.3]}>
+            <sphereGeometry args={[0.15, 10, 10]} />
+            <meshPhysicalMaterial 
+              color="#bb5566"
+              emissive="#ff3344"
+              emissiveIntensity={0.2}
+              roughness={0.5}
+              transparent
+              opacity={0.9}
+            />
+          </mesh>
+          <pointLight position={[-0.5, 0.2, 0.3]} color="#ff4466" intensity={0.15} distance={0.8} />
+        </>
+      )}
+      
       {isNearby && (
         <pointLight color="#aa6677" intensity={0.2} distance={1.5} />
       )}
@@ -382,6 +452,137 @@ function CavernousSinusLabel() {
   return (
     <group position={[0, 0.8, -9.5]}>
       <pointLight color="#00ffff" intensity={0.2} distance={0.8} />
+    </group>
+  );
+}
+
+// Trigeminal Nerve V1 (Ophthalmic) - Lateral wall of cavernous sinus
+function CranialNerveV1({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.95 : 0.95;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    if (isNearby) {
+      material.emissiveIntensity = 0.12 + Math.sin(clock.elapsedTime * 1.5) * 0.05;
+    } else {
+      material.emissiveIntensity = 0.05;
+    }
+  });
+  
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 1.1, 0.2, -8.3),
+      new THREE.Vector3(x, 0.15, -8.8),
+      new THREE.Vector3(x * 0.95, 0.1, -9.3),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 12, 0.03, 6, false);
+  }, [curve]);
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial 
+          color="#88cc88"
+          emissive="#44aa44"
+          emissiveIntensity={0.05}
+          roughness={0.7}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Trigeminal Nerve V2 (Maxillary) - Lateral wall below V1
+function CranialNerveV2({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.95 : 0.95;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    if (isNearby) {
+      material.emissiveIntensity = 0.12 + Math.sin(clock.elapsedTime * 1.8) * 0.05;
+    } else {
+      material.emissiveIntensity = 0.05;
+    }
+  });
+  
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 1.05, -0.05, -8.5),
+      new THREE.Vector3(x * 0.98, -0.08, -9),
+      new THREE.Vector3(x * 0.92, -0.1, -9.5),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 12, 0.028, 6, false);
+  }, [curve]);
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial 
+          color="#77bb77"
+          emissive="#33aa33"
+          emissiveIntensity={0.05}
+          roughness={0.75}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Cavernous Sinus Hexahedron - "No Man's Land" visualization
+function CavernousSinusHexahedron({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.7 : 0.7;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current || !isNearby) return;
+    const material = meshRef.current.material as THREE.MeshPhysicalMaterial;
+    material.opacity = 0.15 + Math.sin(clock.elapsedTime * 0.5) * 0.05;
+  });
+  
+  if (!isNearby) return null;
+
+  return (
+    <group position={[x, 0, -9.3]}>
+      <mesh ref={meshRef}>
+        <boxGeometry args={[0.6, 1.0, 1.2]} />
+        <meshPhysicalMaterial 
+          color={side === 'left' ? '#4488ff' : '#4488ff'}
+          transparent
+          opacity={0.15}
+          roughness={0.5}
+          side={THREE.DoubleSide}
+          wireframe={false}
+        />
+      </mesh>
+      {/* Wireframe outline for "hexahedron" effect */}
+      <mesh>
+        <boxGeometry args={[0.6, 1.0, 1.2]} />
+        <meshBasicMaterial 
+          color="#00aaff"
+          transparent
+          opacity={0.3}
+          wireframe
+        />
+      </mesh>
     </group>
   );
 }
@@ -1011,6 +1212,13 @@ function Scene() {
       <CranialNerveIV side="right" />
       <CranialNerveVI side="left" />
       <CranialNerveVI side="right" />
+      <CranialNerveV1 side="left" />
+      <CranialNerveV1 side="right" />
+      <CranialNerveV2 side="left" />
+      <CranialNerveV2 side="right" />
+      
+      <CavernousSinusHexahedron side="left" />
+      <CavernousSinusHexahedron side="right" />
       
       <KnospTangentLines />
       <SellarFloorDura />
@@ -1062,8 +1270,8 @@ const ANATOMICAL_ZONES: AnatomicalZone[] = [
   {
     name: 'Cavernous Sinus Region',
     depthRange: [9, 12],
-    structures: ['Medial CS Wall', 'CN III/IV/VI', 'ICA', 'Pituitary Adenoma'],
-    clinicalPearl: 'CRITICAL: CN VI most vulnerable. Knosp 3A resectable with caution. Gross Total Resection 53.8% for Grade 3-4.',
+    structures: ['Medial CS Wall', 'CN III/IV/V1/V2/VI', 'ICA', 'Pituitary Adenoma'],
+    clinicalPearl: 'CRITICAL: CN VI most vulnerable (runs medially near ICA). Knosp ≤3A resectable. GTR: 53.8% Grade 3A, 8.7% Grade 4.',
     dangerLevel: 'danger'
   }
 ];

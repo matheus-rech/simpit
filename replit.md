@@ -95,10 +95,14 @@ The EndoscopeView3D component renders anatomically accurate structures with real
 **Cavernous Sinus Region:**
 - CN III (Oculomotor) - Superior CS wall
 - CN IV (Trochlear) - Lateral CS wall below CN III
+- CN V1 (Ophthalmic) - Lateral wall of cavernous sinus
+- CN V2 (Maxillary) - Lateral wall below V1
 - CN VI (Abducens) - MOST VULNERABLE, runs medially near ICA
+- Cavernous Sinus Hexahedron - "No Man's Land" wireframe visualization
 - Medial cavernous sinus wall
 - Dual-layer sellar dura (periosteal and meningeal)
 - Knosp tangent lines (medial/lateral ICA planes)
+- Tumor extensions into CS with Knosp grade visualization
 
 ## AI Coaching System
 
@@ -164,6 +168,11 @@ Each level has specific objectives such as:
 
 ## Recent Changes
 
+- Added Clinical Reference Library accessible from main menu with 4 educational diagrams
+- Added CN V1 (Ophthalmic) and CN V2 (Maxillary) to complete trigeminal nerve representation
+- Created Cavernous Sinus Hexahedron visualization matching "No Man's Land" reference diagram
+- Enhanced tumor mass with CS extensions showing Knosp grade invasion patterns
+- Level 3+ now highlights medial wall tumor invasion zone for resection practice
 - Added cranial nerve collision detection (CN III, CN IV, CN VI) with anatomically accurate positions
 - Implemented Knosp grading visualization (Grades 0-4) with real GTR statistics
 - Added neuronavigation panel showing real-time 3D distances to ICA and CN VI
