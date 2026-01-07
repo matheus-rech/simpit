@@ -1,0 +1,38 @@
+Com base na análise do código fonte, especificamente nos scripts de mapeamento de entrada (`HandToInstrumentMapper.cs` e `XRInstrumentInput.cs`) e nas definições de áudio, o conjunto de instrumentos à disposição do cirurgião simulado é composto por seis ferramentas principais, além de uma ferramenta específica para níveis avançados.
+
+As ferramentas disponíveis são:
+
+**1. Endoscópio (*Scope*)**
+É a ferramenta padrão de visualização e navegação.
+*   O sistema permite a alteração da angulação da lente (ex: 0°, 30°, 45°, 70°) para visualizar estruturas laterais como o óstio esfenoidal.
+*   É controlado pela posição da mão ou do controlador VR.
+
+**2. Dissector**
+Utilizado para manipulação e separação de tecidos.
+*   **Seleção:** Ativado através do gesto de **pinça simples** (*Pinch*).
+*   **Dinâmica:** A força aplicada pelo instrumento é proporcional à "força da pinça" (quão apertados estão os dedos).
+
+**3. Tesoura (*Scissors*)**
+Utilizada para corte de tecidos ou membranas.
+*   **Seleção:** Ativada pelo gesto de **pinça com dois dedos** (*Two-Finger Pinch*).
+*   **Dinâmica:** Assim como o dissector, responde à intensidade do gesto manual.
+
+**4. Aspirador (*Suction*)**
+Fundamental para manter o campo cirúrgico limpo, removendo sangue e fumaça.
+*   **Seleção:** Ativado ao mostrar a **palma da mão aberta** (*Open Palm* ou *Spread*).
+*   **Função:** Além de selecionar a ferramenta, o gesto ativa a sucção funcionalmente, reduzindo a opacidade do sangue na tela.
+
+**5. Bipolar (Cauterizador)**
+Utilizado para coagulação e controle de sangramentos.
+*   **Seleção:** Ativado ao fechar a mão em **punho** (*Fist*).
+
+**6. Doppler Vascular**
+Utilizado para localização auditiva das artérias (como a carótida interna) antes da incisão.
+*   **Seleção:** Ativado pelo gesto de **apontar** com o dedo indicador (*Point*).
+*   **Métrica:** O uso correto desta ferramenta é monitorado pelo sistema como um critério de segurança (`DopplerUsage`) na análise pós-operatória.
+
+**Ferramenta Adicional (Contexto Específico):**
+*   **Broca (*Drill*):** Embora não esteja listada no mapeamento de gestos manuais padrão do script `HandToInstrumentMapper`, a broca é citada nos arquivos de serviço de áudio (`drilling.mp3`) e nos objetivos do **Nível 2: Esfenoidotomia**, onde a tarefa é "ampliar o óstio esfenoidal com perfuração controlada".
+
+**Metáfora para compreensão:**
+O conjunto de ferramentas funciona como um **canivete suíço ativado por sinais**: o cirurgião não precisa largar um instrumento físico para pegar outro. O sistema virtual "metamorfoseia" a ponta do instrumento instantaneamente baseado na forma da mão do usuário (fechada = queima/bipolar, aberta = suga/aspirador, apontando = escuta/doppler).

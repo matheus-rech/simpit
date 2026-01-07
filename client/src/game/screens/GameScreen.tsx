@@ -6,6 +6,7 @@ import { ScopeControls } from '../components/ScopeControls';
 import { AttendingSurgeon } from '../components/AttendingSurgeon';
 import { ObjectivePanel } from '../components/ObjectivePanel';
 import { HandTracker } from '../components/HandTracker';
+import { InstrumentIndicator } from '../components/InstrumentIndicator';
 import { KeyboardGameControls, ControlsHelp } from '../components/KeyboardControls';
 import { SteadinessIndicator } from '../components/SteadinessIndicator';
 import { IcaInjuryOverlay } from '../components/IcaInjuryOverlay';
@@ -139,6 +140,7 @@ export function GameScreen() {
 
         <div className="lg:w-80 xl:w-96 flex flex-col gap-4 overflow-y-auto">
           <VitalsMonitor />
+          <InstrumentIndicator />
           <SteadinessIndicator />
           <ScopeControls />
           <ObjectivePanel />

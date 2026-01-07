@@ -26,6 +26,7 @@ client/
 │   │   ├── Vector3D.ts
 │   │   ├── EndoscopePhysics.ts
 │   │   ├── HandMapper.ts
+│   │   ├── GestureRecognizer.ts  # Gesture-to-instrument mapping
 │   │   ├── CollisionDetector.ts
 │   │   └── metrics/
 │   │       └── MWCSMetrics.ts  # Fellowship-level performance telemetry
@@ -39,6 +40,7 @@ client/
 │   │   │   ├── AttendingSurgeon.tsx
 │   │   │   ├── ObjectivePanel.tsx
 │   │   │   ├── HandTracker.tsx
+│   │   │   ├── InstrumentIndicator.tsx  # Gesture-based tool selection UI
 │   │   │   └── KeyboardControls.tsx
 │   │   └── screens/      # Game screens
 │   │       ├── Menu.tsx
@@ -126,19 +128,42 @@ API Endpoint: POST /api/coaching
 - **Neuronavigation Panel:** Live 3D distance to ICA and CN VI with color-coded warnings
 - **Micro-Doppler Simulation:** Audio/visual feedback when approaching ICA
 
+## Gesture-Based Instrument Selection
+
+The simulator supports surgical tool selection via hand gestures (MediaPipe) or keyboard shortcuts. This mimics the Unity desktop version's "surgical sign language" system.
+
+**Gesture-to-Instrument Mapping:**
+| Gesture | Instrument | Description |
+|---------|------------|-------------|
+| Neutral (no gesture) | **Endoscope** | Camera navigation (default) |
+| Point ☝️ (index extended) | **Micro-Doppler** | Vascular detection probe |
+| Open Palm 🖐️ (all fingers spread) | **Suction** | Fluid aspiration |
+| Fist ✊ (all fingers curled) | **Bipolar Cautery** | Hemostasis and coagulation |
+| Two-Finger Pinch ✌️ (index + middle close) | **Micro-Scissors** | Tissue cutting |
+| Pinch 🤏 (thumb + index close) | **Dissector** | Blunt tissue separation |
+
+**Force Control:** For Scissors and Dissector, the pinch strength (how close fingers are) determines the applied force, displayed as a force bar in the UI.
+
+**Architecture:**
+- `GestureRecognizer` class: `client/src/engine/GestureRecognizer.ts`
+- Integrated with HandTracker to recognize gestures per frame
+- `InstrumentIndicator` component displays current tool with force feedback
+- Doppler selection automatically triggers metric tracking for safety compliance
+
 ## How to Play
 
 ### Controls
 
 **With Hand Tracking (Webcam):**
 - Move hand to control endoscope position
-- Pinch gesture to advance/retract scope
-- Point gesture for navigation
+- Use gestures to select surgical instruments (see table above)
+- Pinch strength controls force for scissors/dissector
 
 **With Keyboard (Demo Mode):**
 - W/A/S/D or Arrow keys: Move endoscope
 - Q/E: Advance/retract scope
 - 1/2/3/4: Change scope angle (0°/30°/45°/70°)
+- F1-F6: Switch instruments (Endoscope/Doppler/Suction/Bipolar/Scissors/Dissector)
 - ESC: Pause game
 
 ### Levels
@@ -199,6 +224,10 @@ Advanced performance telemetry for fellowship-level surgical evaluation:
 
 ## Recent Changes
 
+- **Implemented gesture-based instrument selection** matching Unity version's "surgical sign language" system
+- Added GestureRecognizer service detecting Point, Open Palm, Fist, Two-Finger Pinch, and Simple Pinch gestures
+- Created InstrumentIndicator UI showing current tool, gesture status, and force bar for pinch-based instruments
+- Added keyboard shortcuts (F1-F6) for instrument switching in demo mode
 - **Implemented MWCSMetrics tracking service** with TimeNearICA, WallStressIntegral, BleedingControlLatency, and DopplerUsage metrics
 - **Added Fellowship grading system** (90%+ Outstanding, 70-89% Competent, <70% Needs Review)
 - **Enhanced LevelComplete screen** with detailed scoring breakdown and collapsible telemetry panel

@@ -1,9 +1,19 @@
 import { useEffect, useCallback } from 'react';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Vector3D } from '@/engine/Vector3D';
+import { SurgicalInstrument } from '@/engine/GestureRecognizer';
+
+const INSTRUMENT_KEYS: Record<string, SurgicalInstrument> = {
+  'f1': 'endoscope',
+  'f2': 'doppler',
+  'f3': 'suction',
+  'f4': 'bipolar',
+  'f5': 'scissors',
+  'f6': 'dissector'
+};
 
 export function KeyboardGameControls() {
-  const { gameState, updateEndoscope, setScopeAngle, scopeAngle } = useNeuroSim();
+  const { gameState, updateEndoscope, setScopeAngle, setInstrument } = useNeuroSim();
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (gameState !== 'playing') return;
@@ -49,8 +59,17 @@ export function KeyboardGameControls() {
         setScopeAngle(70);
         return;
       default:
-        return;
+        break;
     }
+
+    const keyLower = e.key.toLowerCase();
+    if (INSTRUMENT_KEYS[keyLower]) {
+      e.preventDefault();
+      setInstrument(INSTRUMENT_KEYS[keyLower]);
+      return;
+    }
+
+    if (dx === 0 && dy === 0 && dz === 0) return;
 
     const currentState = useNeuroSim.getState().endoscopeState;
     const newPosition = new Vector3D(
@@ -67,7 +86,7 @@ export function KeyboardGameControls() {
     };
 
     updateEndoscope(handInput);
-  }, [gameState, updateEndoscope, setScopeAngle]);
+  }, [gameState, updateEndoscope, setScopeAngle, setInstrument]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -99,6 +118,33 @@ export function ControlsHelp() {
         <div className="flex justify-between">
           <span>Pause</span>
           <span className="text-cyan-400">ESC</span>
+        </div>
+        <div className="border-t border-slate-700 my-2 pt-2">
+          <div className="text-slate-300 font-medium mb-1">Instruments</div>
+        </div>
+        <div className="flex justify-between">
+          <span>Endoscope</span>
+          <span className="text-cyan-400">F1</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Doppler</span>
+          <span className="text-red-400">F2</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Suction</span>
+          <span className="text-teal-400">F3</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Bipolar</span>
+          <span className="text-yellow-400">F4</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Scissors</span>
+          <span className="text-lime-400">F5</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Dissector</span>
+          <span className="text-purple-400">F6</span>
         </div>
       </div>
     </div>

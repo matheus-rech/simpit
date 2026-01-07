@@ -6,6 +6,7 @@ import { CollisionDetector, Collision } from '@/engine/CollisionDetector';
 import { Vector3D } from '@/engine/Vector3D';
 import { CoachingMessage } from '@/services/aiAttendingService';
 import { MWCSMetrics, ScoringResult, FellowshipGrade, MetricsSummary } from '@/engine/metrics/MWCSMetrics';
+import { GestureRecognizer, SurgicalInstrument, GestureType } from '@/engine/GestureRecognizer';
 
 export type GameState = 
   | 'menu'
@@ -91,12 +92,17 @@ export interface NeuroSimState {
   replayIndex: number;
   icaInjuryActive: boolean;
   
+  currentInstrument: SurgicalInstrument;
+  currentGesture: GestureType;
+  pinchStrength: number;
+  
   metrics: MWCSMetrics;
   metricsSummary: MetricsSummary | null;
   
   physics: EndoscopePhysics;
   handMapper: HandMapper;
   collisionDetector: CollisionDetector;
+  gestureRecognizer: GestureRecognizer;
   
   setGameState: (state: GameState) => void;
   selectLevel: (levelId: number) => void;
@@ -131,6 +137,9 @@ export interface NeuroSimState {
   applyHemostasis: () => boolean;
   isBleedingActive: () => boolean;
   getMetricsSummary: () => MetricsSummary;
+  
+  updateGesture: (landmarks: any[]) => void;
+  setInstrument: (instrument: SurgicalInstrument) => void;
 }
 
 const INITIAL_LEVELS: LevelData[] = [
@@ -261,12 +270,17 @@ export const useNeuroSim = create<NeuroSimState>()(
     replayIndex: 0,
     icaInjuryActive: false,
     
+    currentInstrument: 'endoscope',
+    currentGesture: 'none',
+    pinchStrength: 0,
+    
     metrics: new MWCSMetrics(),
     metricsSummary: null,
     
     physics: new EndoscopePhysics(),
     handMapper: new HandMapper(),
     collisionDetector: new CollisionDetector(1),
+    gestureRecognizer: new GestureRecognizer(),
     
     setGameState: (state) => set({ gameState: state }),
     
@@ -306,6 +320,9 @@ export const useNeuroSim = create<NeuroSimState>()(
         replayIndex: 0,
         icaInjuryActive: false,
         metricsSummary: null,
+        currentInstrument: 'endoscope',
+        currentGesture: 'none',
+        pinchStrength: 0,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -314,6 +331,7 @@ export const useNeuroSim = create<NeuroSimState>()(
           velocity: new Vector3D(0, 0, 0)
         }
       });
+      get().gestureRecognizer.reset();
     },
     
     pauseGame: () => set({ gameState: 'paused' }),
@@ -643,6 +661,28 @@ export const useNeuroSim = create<NeuroSimState>()(
     getMetricsSummary: () => {
       const { metrics } = get();
       return metrics.getSummary();
+    },
+    
+    updateGesture: (landmarks: any[]) => {
+      const { gestureRecognizer, currentInstrument } = get();
+      const result = gestureRecognizer.recognize(landmarks);
+      
+      if (result.instrument === 'doppler' && currentInstrument !== 'doppler') {
+        get().markDopplerUsed();
+      }
+      
+      set({
+        currentInstrument: result.instrument,
+        currentGesture: result.gesture,
+        pinchStrength: result.pinchStrength
+      });
+    },
+    
+    setInstrument: (instrument: SurgicalInstrument) => {
+      if (instrument === 'doppler') {
+        get().markDopplerUsed();
+      }
+      set({ currentInstrument: instrument });
     }
   }))
 );

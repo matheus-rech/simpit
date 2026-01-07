@@ -25,7 +25,7 @@ export function HandTracker({
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { updateEndoscope, handMapper, gameState } = useNeuroSim();
+  const { updateEndoscope, handMapper, gameState, updateGesture } = useNeuroSim();
 
   const processResults = useCallback((results: Results) => {
     if (!canvasRef.current) return;
@@ -37,6 +37,8 @@ export function HandTracker({
 
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
       const landmarks = results.multiHandLandmarks[0];
+      
+      updateGesture(landmarks as any);
       
       ctx.strokeStyle = '#00ffff';
       ctx.lineWidth = 2;
