@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Button } from '@/components/ui/button';
-import { Play, Settings, Info, Brain, X, BookOpen, HelpCircle } from 'lucide-react';
+import { Play, Settings, Info, Brain, X, BookOpen, HelpCircle, Microscope } from 'lucide-react';
 import { ReferenceLibrary } from '../components/ReferenceLibrary';
 
 export function Menu() {
-  const { setGameState, selectLevel, startTutorial } = useNeuroSim();
+  const { setGameState, selectLevel, startTutorial, startAnatomyLearning } = useNeuroSim();
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showReferenceLibrary, setShowReferenceLibrary] = useState(false);
 
@@ -55,6 +55,15 @@ export function Menu() {
         >
           <HelpCircle className="mr-2" size={16} />
           How It Works
+        </Button>
+
+        <Button
+          variant="outline"
+          className="w-full h-9 text-sm border-purple-600/50 text-purple-400 hover:bg-purple-900/30 hover:text-purple-300"
+          onClick={startAnatomyLearning}
+        >
+          <Microscope className="mr-2" size={16} />
+          3D Anatomy Learning
         </Button>
 
         <Button

@@ -16,7 +16,8 @@ export type GameState =
   | 'playing'
   | 'paused'
   | 'level_complete'
-  | 'game_over';
+  | 'game_over'
+  | 'anatomy_learning';
 
 export interface LevelData {
   id: number;
@@ -162,6 +163,7 @@ export interface NeuroSimState {
   prevTutorialStep: () => void;
   skipTutorial: () => void;
   completeTutorial: () => void;
+  startAnatomyLearning: () => void;
 }
 
 const INITIAL_LEVELS: LevelData[] = [
@@ -799,6 +801,8 @@ export const useNeuroSim = create<NeuroSimState>()(
     
     completeTutorial: () => {
       set({ tutorialSkipped: true, currentLevel: 1, gameState: 'level_briefing' });
-    }
+    },
+    
+    startAnatomyLearning: () => set({ gameState: 'anatomy_learning' })
   }))
 );

@@ -8,6 +8,7 @@ import { GameScreen } from '@/game/screens/GameScreen';
 import { LevelComplete } from '@/game/screens/LevelComplete';
 import { GameOver } from '@/game/screens/GameOver';
 import { TutorialScreen } from '@/game/screens/TutorialScreen';
+import { AnatomyLearningScreen } from '@/game/screens/AnatomyLearningScreen';
 import { audioService } from '@/services/audioService';
 import '@fontsource/inter';
 import './neuro-styles.css';
@@ -48,6 +49,8 @@ function App() {
             <GameOver />
           </>
         );
+      case 'anatomy_learning':
+        return <AnatomyLearningScreen />;
       default:
         return <Menu />;
     }
