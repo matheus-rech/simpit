@@ -1,0 +1,23 @@
+O sistema de avaliação do desempenho do cirurgião simulado opera em duas camadas distintas, dependendo da complexidade da simulação (o protótipo web de navegação ou o motor avançado Unity para ressecção):
+
+**1. Cálculo de Eficiência e Pontuação (Protótipo de Navegação)**
+No módulo de navegação nasal, a avaliação é algorítmica e instantânea, calculada pela função `completeLevel`. O cirurgião começa com uma "Eficiência Base" de 100 pontos, que é ajustada pelos seguintes fatores:
+
+*   **Penalidades de Segurança:** São subtraídos **5 pontos** por cada colisão geral com a anatomia e **50 pontos** por colisões fatais (como atingir a artéria carótida).
+*   **Bônus de Desempenho:** O sistema concede **+20 pontos** se o procedimento for concluído em menos de 120 segundos e outros **+20 pontos** se o objetivo de "preservação da mucosa" (evitar raspagem) for mantido.
+*   **Classificação Final:** A pontuação numérica é traduzida em um *feedback* qualitativo: pontuações acima de 90% recebem classificação de nível "Fellowship" (*Outstanding work*), enquanto pontuações abaixo de 70% indicam necessidade de revisão da trajetória.
+
+**2. Telemetria Avançada e Análise de Risco (Motor Unity/MWCS)**
+Para a simulação avançada de ressecção da parede medial do seio cavernoso (MWCS), o sistema utiliza um avaliador mais complexo (`MWCSOutcomeClassifier` e `MWCSMetrics`) que monitora a física do procedimento frame a frame:
+
+*   **Métricas de Risco Vascular:** O sistema rastreia o tempo que a ponta do instrumento passa perigosamente perto da carótida (`TimeNearICA`) e gera "Mapas de Calor" (*Heatmaps*) tridimensionais que mostram a densidade de risco acumulada durante a cirurgia,.
+*   **Análise de Força e Estresse:** É calculado o "Integral de Estresse na Parede" (`WallStressIntegral`) e o estresse aplicado aos nervos cranianos, monitorando se o cirurgião aplicou força excessiva durante a manipulação dos tecidos.
+*   **Uso de Ferramentas e Protocolos:** O sistema verifica se procedimentos de segurança foram seguidos, como o uso do Doppler antes da incisão na parede (`DopplerUsage`), e mede a latência entre o início de um sangramento e o seu controle efetivo (`BleedingControlLatency`).
+
+**3. Mentoria Cognitiva via IA (Dr. Sarah Chen)**
+Além dos números, o sistema emprega um serviço de "Cirurgião Supervisor Virtual" (`aiAttendingService`). Ele alimenta um Modelo de Linguagem (LLM) com os dados da telemetria atual (profundidade, colisões recentes, tempo decorrido) para gerar *feedback* verbal contextualizado, elogiando a técnica correta ou corrigindo movimentos instáveis,.
+
+**Metáfora para compreensão:**
+A avaliação do sistema evolui como um **exame de direção**:
+O módulo básico (Web) é como a **prova prática do DETRAN**, onde você passa ou reprova com base em erros visíveis (bater em um cone, ultrapassar o tempo).
+Já o módulo avançado (Unity) atua como a **telemetria de um carro de Fórmula 1**, que não diz apenas se você bateu, mas analisa a pressão exata que você aplicou no freio (estresse na parede), se você manteve a distância segura de outros carros milimetricamente (proximidade da carótida) e se seguiu o traçado ideal da pista (mapas de calor).
