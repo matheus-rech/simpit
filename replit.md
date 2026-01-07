@@ -62,15 +62,27 @@ server/
 
 ## 3D Anatomical Visualization
 
-The EndoscopeView3D component renders anatomically accurate structures:
+The EndoscopeView3D component renders anatomically accurate structures with realistic post-processing effects:
+
+**Visual Effects:**
+- Vignette (dark edges simulating endoscope optics)
+- Bloom (glowing highlights on wet surfaces)
+- Chromatic aberration (lens distortion effects)
+- Noise (camera sensor grain)
+- Depth-based fog (atmospheric scattering in cavity)
+- Blood particle system (spawns on moderate/severe collisions)
 
 **Nasal Cavity (0-4cm):**
-- Inferior turbinates (pink capsule geometries)
+- Inferior turbinates (pink capsule geometries with meshPhysicalMaterial)
 - Middle turbinates (positioned superiorly)
+- Superior turbinates (smaller, higher position)
 - Nasal septum (semi-transparent central wall)
-- Flesh-colored mucosal tunnel
+- Flesh-colored mucosal tunnel with clearcoat/sheen for wet tissue
 
 **Sphenoid Region (4-8cm):**
+- Sphenoethmoidal recess (transition zone with blue glow landmark)
+- Choana (posterior nasal opening with ring geometry)
+- Posterior nasal arteries (danger zone vessels with pulsing animation)
 - Sphenoid ostium (torus ring with point light landmark)
 - Sphenoid sinus (hollow sphere)
 
