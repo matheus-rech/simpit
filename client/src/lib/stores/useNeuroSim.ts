@@ -5,6 +5,7 @@ import { HandMapper } from '@/engine/HandMapper';
 import { CollisionDetector, Collision } from '@/engine/CollisionDetector';
 import { Vector3D } from '@/engine/Vector3D';
 import { CoachingMessage } from '@/services/aiAttendingService';
+import { MWCSMetrics, ScoringResult, FellowshipGrade, MetricsSummary } from '@/engine/metrics/MWCSMetrics';
 
 export type GameState = 
   | 'menu'
@@ -50,6 +51,8 @@ export interface GameScore {
   efficiency: number;
   steadiness: number;
   grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  fellowshipGrade: FellowshipGrade;
+  scoringResult: ScoringResult | null;
 }
 
 export interface ReplayFrame {
@@ -88,6 +91,9 @@ export interface NeuroSimState {
   replayIndex: number;
   icaInjuryActive: boolean;
   
+  metrics: MWCSMetrics;
+  metricsSummary: MetricsSummary | null;
+  
   physics: EndoscopePhysics;
   handMapper: HandMapper;
   collisionDetector: CollisionDetector;
@@ -121,6 +127,10 @@ export interface NeuroSimState {
   setReplayIndex: (index: number) => void;
   triggerIcaInjury: () => void;
   clearIcaInjury: () => void;
+  markDopplerUsed: () => void;
+  applyHemostasis: () => boolean;
+  isBleedingActive: () => boolean;
+  getMetricsSummary: () => MetricsSummary;
 }
 
 const INITIAL_LEVELS: LevelData[] = [
@@ -211,7 +221,9 @@ const INITIAL_SCORE: GameScore = {
   objectiveProgress: 0,
   efficiency: 100,
   steadiness: 100,
-  grade: 'A'
+  grade: 'A',
+  fellowshipGrade: 'fellowship',
+  scoringResult: null
 };
 
 const INITIAL_TREMOR: TremorData = {
@@ -249,6 +261,9 @@ export const useNeuroSim = create<NeuroSimState>()(
     replayIndex: 0,
     icaInjuryActive: false,
     
+    metrics: new MWCSMetrics(),
+    metricsSummary: null,
+    
     physics: new EndoscopePhysics(),
     handMapper: new HandMapper(),
     collisionDetector: new CollisionDetector(1),
@@ -268,8 +283,9 @@ export const useNeuroSim = create<NeuroSimState>()(
     },
     
     startLevel: () => {
-      const { physics, currentLevel, levels } = get();
+      const { physics, currentLevel, levels, metrics } = get();
       physics.reset();
+      metrics.reset();
       
       const updatedLevels = levels.map(l => 
         l.id === currentLevel 
@@ -289,6 +305,7 @@ export const useNeuroSim = create<NeuroSimState>()(
         isReplaying: false,
         replayIndex: 0,
         icaInjuryActive: false,
+        metricsSummary: null,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -313,7 +330,7 @@ export const useNeuroSim = create<NeuroSimState>()(
     },
     
     updateEndoscope: (handInput) => {
-      const { physics, collisionDetector, gameState } = get();
+      const { physics, collisionDetector, gameState, metrics, score } = get();
       if (gameState !== 'playing') return;
       
       const newState = physics.update(handInput);
@@ -325,12 +342,25 @@ export const useNeuroSim = create<NeuroSimState>()(
         handConfidence: handInput.confidence
       });
       
+      metrics.recordTick({
+        tipPosition: newState.tipPosition,
+        velocity: newState.velocity,
+        insertionDepth: newState.insertionDepth,
+        collision,
+        deltaTime: 1 / 60,
+        elapsedTime: score.timeElapsed
+      });
+      
       const velocity = newState.velocity.magnitude();
       get().updateTremor(velocity);
       get().recordReplayFrame();
       
       if (collision) {
         get().updateVitals(collision);
+        
+        if (collision.severity === 'moderate' || collision.severity === 'severe' || collision.severity === 'fatal' || collision.isFatal) {
+          metrics.startBleed(collision.structure);
+        }
         
         if (collision.isFatal) {
           get().triggerIcaInjury();
@@ -454,18 +484,19 @@ export const useNeuroSim = create<NeuroSimState>()(
     },
     
     completeLevel: () => {
-      const { score, currentLevel, levels } = get();
+      const { score, currentLevel, levels, metrics } = get();
+      
+      const scoringResult = metrics.calculateFinalScore({
+        timeElapsed: score.timeElapsed,
+        collisions: score.collisions,
+        fatalCollisions: score.fatalCollisions
+      });
       
       let grade: 'A' | 'B' | 'C' | 'D' | 'F' = 'F';
-      let finalEfficiency = score.efficiency;
-      
-      if (score.timeElapsed <= 120) finalEfficiency += 10;
-      if (score.collisions === 0) finalEfficiency += 15;
-      
-      if (finalEfficiency >= 90) grade = 'A';
-      else if (finalEfficiency >= 75) grade = 'B';
-      else if (finalEfficiency >= 60) grade = 'C';
-      else if (finalEfficiency >= 40) grade = 'D';
+      if (scoringResult.finalEfficiency >= 90) grade = 'A';
+      else if (scoringResult.finalEfficiency >= 75) grade = 'B';
+      else if (scoringResult.finalEfficiency >= 60) grade = 'C';
+      else if (scoringResult.finalEfficiency >= 40) grade = 'D';
       
       const completedObjectives = levels
         .find(l => l.id === currentLevel)
@@ -479,7 +510,7 @@ export const useNeuroSim = create<NeuroSimState>()(
           return { 
             ...l, 
             completed: true, 
-            bestScore: Math.max(l.bestScore, finalEfficiency) 
+            bestScore: Math.max(l.bestScore, scoringResult.finalEfficiency) 
           };
         }
         if (l.id === currentLevel + 1) {
@@ -492,19 +523,24 @@ export const useNeuroSim = create<NeuroSimState>()(
         gameState: 'level_complete',
         score: {
           ...score,
-          efficiency: finalEfficiency,
+          efficiency: scoringResult.finalEfficiency,
           objectiveProgress: (completedObjectives / totalObjectives) * 100,
-          grade
+          grade,
+          fellowshipGrade: scoringResult.fellowshipGrade,
+          scoringResult
         },
+        metricsSummary: metrics.getSummary(),
         levels: updatedLevels
       });
     },
     
     gameOver: () => {
-      const { score } = get();
+      const { score, metrics } = get();
+      metrics.resolveBleed();
       set({
         gameState: 'game_over',
-        score: { ...score, grade: 'F', efficiency: 0 }
+        score: { ...score, grade: 'F', efficiency: 0, fellowshipGrade: 'needs_review', scoringResult: null },
+        metricsSummary: metrics.getSummary()
       });
     },
     
@@ -515,9 +551,10 @@ export const useNeuroSim = create<NeuroSimState>()(
     },
     
     resetGame: () => {
-      const { physics, handMapper } = get();
+      const { physics, handMapper, metrics } = get();
       physics.reset();
       handMapper.reset();
+      metrics.reset();
       
       set({
         gameState: 'menu',
@@ -527,6 +564,7 @@ export const useNeuroSim = create<NeuroSimState>()(
         score: INITIAL_SCORE,
         coachingMessages: [],
         currentCollision: null,
+        metricsSummary: null,
         endoscopeState: {
           tipPosition: new Vector3D(0, 0, 0),
           insertionDepth: 0,
@@ -585,6 +623,26 @@ export const useNeuroSim = create<NeuroSimState>()(
     setReplayIndex: (index) => set({ replayIndex: index }),
     
     triggerIcaInjury: () => set({ icaInjuryActive: true }),
-    clearIcaInjury: () => set({ icaInjuryActive: false })
+    clearIcaInjury: () => set({ icaInjuryActive: false }),
+    
+    markDopplerUsed: () => {
+      const { metrics } = get();
+      metrics.markDopplerUsed();
+    },
+    
+    applyHemostasis: () => {
+      const { metrics } = get();
+      return metrics.resolveBleed();
+    },
+    
+    isBleedingActive: () => {
+      const { metrics } = get();
+      return metrics.isBleedingActive();
+    },
+    
+    getMetricsSummary: () => {
+      const { metrics } = get();
+      return metrics.getSummary();
+    }
   }))
 );

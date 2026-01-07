@@ -26,7 +26,9 @@ client/
 │   │   ├── Vector3D.ts
 │   │   ├── EndoscopePhysics.ts
 │   │   ├── HandMapper.ts
-│   │   └── CollisionDetector.ts
+│   │   ├── CollisionDetector.ts
+│   │   └── metrics/
+│   │       └── MWCSMetrics.ts  # Fellowship-level performance telemetry
 │   ├── services/         # Audio and AI services
 │   │   ├── audioService.ts
 │   │   └── aiAttendingService.ts  # Real OpenAI API calls
@@ -166,8 +168,40 @@ Each level has specific objectives such as:
 - **Build Tool:** Vite
 - **Server:** Express.js
 
+## MWCS Metrics System (Surgeon Telemetry)
+
+Advanced performance telemetry for fellowship-level surgical evaluation:
+
+**Tracked Metrics:**
+- **TimeNearICA:** Cumulative time with instrument within 1cm of carotid artery
+- **WallStressIntegral:** Cumulative tissue stress during manipulation
+- **BleedingControlLatency:** Response time between bleeding start and hemostasis
+- **DopplerUsage:** Whether surgeon used micro-Doppler before ICA approach
+- **3D Risk Heatmap:** Position-based danger intensity data for visualization
+
+**Scoring Formula:**
+- Base efficiency: 100 points
+- -5 points per general collision
+- -50 points per fatal collision
+- +20 bonus for completion under 120 seconds
+- +20 bonus for mucosal preservation (0 collisions)
+
+**Fellowship Grading Tiers:**
+- 90%+ = Fellowship Level (Outstanding)
+- 70-89% = Competent
+- <70% = Needs Review
+
+**Architecture:**
+- `MWCSMetrics` class: `client/src/engine/metrics/MWCSMetrics.ts`
+- Integrated with `useNeuroSim.ts` store lifecycle
+- Metrics reset on level start, snapshot captured at level completion
+- LevelComplete screen displays detailed telemetry breakdown
+
 ## Recent Changes
 
+- **Implemented MWCSMetrics tracking service** with TimeNearICA, WallStressIntegral, BleedingControlLatency, and DopplerUsage metrics
+- **Added Fellowship grading system** (90%+ Outstanding, 70-89% Competent, <70% Needs Review)
+- **Enhanced LevelComplete screen** with detailed scoring breakdown and collapsible telemetry panel
 - Added Clinical Reference Library accessible from main menu with 4 educational diagrams
 - Added CN V1 (Ophthalmic) and CN V2 (Maxillary) to complete trigeminal nerve representation
 - Created Cavernous Sinus Hexahedron visualization matching "No Man's Land" reference diagram

@@ -1,0 +1,24 @@
+Com base nos códigos fonte da aplicação (tanto na versão Web quanto na versão Unity), o residente deve realizar manobras físicas específicas com a mão dominante para definir os limites espaciais que o simulador usará para calcular a profundidade e a direção do endoscópio.
+
+Existem dois métodos de calibração dependendo da versão, mas ambos exigem as mesmas **três manobras espaciais principais**:
+
+**1. Definir o Alcance Próximo (*Close Range* / *Near*)**
+*   **A Manobra:** O usuário deve aproximar a mão da câmera (cerca de 20 cm de distância) e mantê-la firme.
+*   **Função:** Esta posição define o valor de profundidade máxima de inserção (Z-near). Na versão Unity, o usuário pressiona a tecla **N** enquanto mantém essa posição para registrá-la,.
+
+**2. Definir o Alcance Distante (*Far Range* / *Far*)**
+*   **A Manobra:** O usuário deve afastar a mão da câmera (cerca de 60 cm de distância) e mantê-la estável.
+*   **Função:** Esta posição estabelece o ponto de recuo máximo ou retirada do instrumento (Z-far). Na versão Unity, registra-se essa posição pressionando a tecla **F**,.
+
+**3. Definir a Posição Central (*Center Position* / *Neutral*)**
+*   **A Manobra:** O usuário posiciona a mão no centro do quadro da câmera, em uma distância confortável de repouso.
+*   **Função:** Isso calibra o "ponto zero" para os eixos X e Y, permitindo que o sistema calcule os movimentos laterais relativos a essa posição neutra, e não ao centro absoluto da imagem,. Na versão Unity, utiliza-se a tecla **C** para capturar este ponto,.
+
+**Diferença na Execução:**
+*   **Versão Web (React):** O processo é guiado por um assistente (*Wizard*) que pede para o usuário segurar cada posição por 3 segundos enquanto coleta amostras automaticamente (mínimo de 20 a 30 amostras por posição),.
+*   **Versão Unity (Desktop):** A calibração é manual e instantânea. O usuário assume a posição física e pressiona a tecla correspondente (*Hotkeys*: C, N, F) para gravar o valor imediatamente,. Um painel na tela exibe "✓" ou "✗" para confirmar se a manobra foi registrada.
+
+**Metáfora para compreensão:**
+As manobras de calibração funcionam como **afinar um instrumento musical** antes do concerto.
+*   O **Alcance Próximo e Distante** definem as "oitavas" (a escala de profundidade): determinam que mover a mão 40cm no mundo real corresponde a inserir 12cm de endoscópio no mundo virtual.
+*   A **Posição Central** define o "tom de repouso": garante que, quando você está relaxado, o endoscópio permanece parado, evitando que a câmera virtual fique girando sozinha porque sua mão não está perfeitamente no centro milimétrico da webcam.
