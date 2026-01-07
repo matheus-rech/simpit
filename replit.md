@@ -10,9 +10,10 @@ The application is fully functional with:
 - Complete game state management (7 states: menu, calibrating, level_briefing, playing, paused, level_complete, game_over)
 - MediaPipe hand tracking integration for gesture-based control
 - 5 progressive training levels
-- Real-time endoscope visualization
+- **3D Unity-style endoscope visualization with anatomically accurate structures**
+- **Real AI surgical coaching powered by OpenAI GPT-5**
+- **Educational overlays with clinical pearls and learning points**
 - Patient vitals monitoring
-- AI attending surgeon coaching system
 - Collision detection with anatomical structures
 - Scoring and grading system
 
@@ -28,7 +29,7 @@ client/
 │   │   └── CollisionDetector.ts
 │   ├── services/         # Audio and AI services
 │   │   ├── audioService.ts
-│   │   └── aiAttendingService.ts
+│   │   └── aiAttendingService.ts  # Real OpenAI API calls
 │   ├── game/
 │   │   ├── components/   # UI components
 │   │   │   ├── VitalsMonitor.tsx
@@ -42,7 +43,7 @@ client/
 │   │       ├── LevelSelector.tsx
 │   │       ├── CalibrationWizard.tsx
 │   │       ├── LevelBriefing.tsx
-│   │       ├── EndoscopeView.tsx
+│   │       ├── EndoscopeView3D.tsx  # 3D Three.js visualization
 │   │       ├── GameScreen.tsx
 │   │       ├── PauseOverlay.tsx
 │   │       ├── LevelComplete.tsx
@@ -55,8 +56,46 @@ client/
 ├── public/
 │   └── sounds/           # Audio files
 server/
-└── index.ts              # Express server
+├── index.ts              # Express server
+└── routes.ts             # API routes including AI coaching
 ```
+
+## 3D Anatomical Visualization
+
+The EndoscopeView3D component renders anatomically accurate structures:
+
+**Nasal Cavity (0-4cm):**
+- Inferior turbinates (pink capsule geometries)
+- Middle turbinates (positioned superiorly)
+- Nasal septum (semi-transparent central wall)
+- Flesh-colored mucosal tunnel
+
+**Sphenoid Region (4-8cm):**
+- Sphenoid ostium (torus ring with point light landmark)
+- Sphenoid sinus (hollow sphere)
+
+**Sellar Region (8-12cm):**
+- Carotid arteries (DANGER ZONE - red pulsing cylinders)
+- Optic nerves (DANGER ZONE - yellow tubes)
+- Pituitary fossa (tumor location)
+- Sella turcica (bone structure)
+
+## AI Coaching System
+
+Real-time surgical guidance from "Dr. Sarah Chen" powered by OpenAI GPT-5:
+- Contextual feedback based on depth, collisions, vitals, objectives
+- Anatomical warnings when approaching danger zones
+- Praise for good technique
+- Clinical learning points during gameplay
+
+API Endpoint: POST /api/coaching
+
+## Educational Features
+
+- **Anatomical Zone Overlay:** Shows current region, structures, and clinical pearls
+- **Danger Level Indicators:** Safe (green), Caution (yellow), Danger (red)
+- **Structure Labels:** Real anatomical terminology
+- **Clinical Pearls:** Practical surgical tips at each depth
 
 ## How to Play
 
@@ -92,21 +131,23 @@ Each level has specific objectives such as:
 ## Technical Stack
 
 - **Frontend:** React 18 + TypeScript
+- **3D Rendering:** @react-three/fiber + Three.js
 - **Styling:** Tailwind CSS with custom glassmorphism effects
 - **Hand Tracking:** MediaPipe Hands
+- **AI Coaching:** OpenAI GPT-5
 - **State Management:** Zustand
 - **Build Tool:** Vite
 - **Server:** Express.js
 
 ## Recent Changes
 
-- Initial implementation of full game with all 5 levels
-- MediaPipe hand tracking integration
-- Canvas-based endoscope visualization
-- AI coaching system with contextual feedback
-- Collision detection for anatomical structures
-- Vitals monitoring with real-time updates
-- Scoring system with letter grades
+- Replaced 2D canvas with 3D Three.js anatomical visualization
+- Implemented real OpenAI-powered surgical coaching (Dr. Sarah Chen)
+- Added educational overlays with clinical pearls per anatomical zone
+- Created anatomically accurate nasal/sphenoid/sellar structures
+- Added danger zone visualization (carotid arteries, optic nerves)
+- Implemented pulsing animations for blood vessels
+- Added collision highlighting with structure-specific feedback
 
 ## User Preferences
 
@@ -114,11 +155,9 @@ Each level has specific objectives such as:
 - Glassmorphism UI effects
 - Medical-grade color coding for vitals
 - Responsive layout for various screen sizes
+- Unity-style 3D graphics
 
-## Future Enhancements
+## API Endpoints
 
-- Real AI coaching using OpenAI/Anthropic APIs
-- 3D anatomical rendering with Three.js
-- Haptic feedback simulation
-- Multiplayer/mentor mode
-- Performance analytics dashboard
+- `POST /api/coaching` - Get AI surgical coaching based on gameplay state
+- `GET /api/anatomy/:structureId` - Get educational content for anatomical structures

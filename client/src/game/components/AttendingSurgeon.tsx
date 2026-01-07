@@ -15,6 +15,16 @@ const MESSAGE_STYLES: Record<MessageType, { bg: string; border: string; icon: Re
     border: 'border-yellow-500/30',
     icon: <AlertTriangle size={16} className="text-yellow-400" />
   },
+  danger: {
+    bg: 'bg-red-500/20',
+    border: 'border-red-500/50',
+    icon: <AlertTriangle size={16} className="text-red-400" />
+  },
+  success: {
+    bg: 'bg-green-500/10',
+    border: 'border-green-500/30',
+    icon: <ThumbsUp size={16} className="text-green-400" />
+  },
   praise: {
     bg: 'bg-green-500/10',
     border: 'border-green-500/30',
@@ -32,7 +42,7 @@ interface MessageBubbleProps {
 }
 
 function MessageBubble({ message }: MessageBubbleProps) {
-  const style = MESSAGE_STYLES[message.type];
+  const style = MESSAGE_STYLES[message.type] || MESSAGE_STYLES.info;
   
   return (
     <div className={`p-3 rounded-lg border ${style.bg} ${style.border} animate-fade-in`}>

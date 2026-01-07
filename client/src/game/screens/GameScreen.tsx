@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
-import { EndoscopeView } from './EndoscopeView';
+import { EndoscopeView3D } from './EndoscopeView3D';
 import { VitalsMonitor } from '../components/VitalsMonitor';
 import { ScopeControls } from '../components/ScopeControls';
 import { AttendingSurgeon } from '../components/AttendingSurgeon';
@@ -41,27 +41,30 @@ export function GameScreen() {
   useEffect(() => {
     if (gameState !== 'playing') return;
 
-    const coachingInterval = setInterval(() => {
+    const coachingInterval = setInterval(async () => {
+      const state = useNeuroSim.getState();
+      const currentLevelData = state.levels.find(l => l.id === state.currentLevel);
+      const currentObjective = currentLevelData?.objectives.find(o => !o.completed)?.id || 'complete_procedure';
+      
       const context = {
-        depth: endoscopeState.insertionDepth,
-        collision: currentCollision ? {
-          type: currentCollision.structure,
-          severity: currentCollision.severity
-        } : null,
-        timeElapsed: score.timeElapsed,
-        objectives: [],
-        confidence: handConfidence,
-        tremorLevel: endoscopeState.velocity.magnitude()
+        depth: state.endoscopeState.insertionDepth,
+        scopeAngle: state.scopeAngle,
+        vitals: state.vitals,
+        currentObjective,
+        collisionType: state.currentCollision?.structure || null,
+        collisionSeverity: state.currentCollision?.severity || null,
+        levelId: state.currentLevel,
+        timeElapsed: state.score.timeElapsed
       };
 
-      const message = aiAttendingService.getCoaching(context);
+      const message = await aiAttendingService.getCoaching(context);
       if (message) {
         addCoachingMessage(message);
       }
-    }, 3000);
+    }, 5000);
 
     return () => clearInterval(coachingInterval);
-  }, [gameState, endoscopeState, currentCollision, score.timeElapsed, handConfidence, addCoachingMessage]);
+  }, [gameState, addCoachingMessage]);
 
   useEffect(() => {
     if (currentCollision) {
@@ -122,7 +125,7 @@ export function GameScreen() {
           </div>
 
           <div className="flex-1 min-h-0">
-            <EndoscopeView />
+            <EndoscopeView3D />
           </div>
 
           {!useKeyboard && (
