@@ -1,9 +1,14 @@
 import { useNeuroSim } from '@/lib/stores/useNeuroSim';
 import { Button } from '@/components/ui/button';
-import { Play, Settings, Info, Brain } from 'lucide-react';
+import { Play, Settings, Info, Brain, Keyboard } from 'lucide-react';
 
 export function Menu() {
-  const setGameState = useNeuroSim((state) => state.setGameState);
+  const { setGameState, selectLevel } = useNeuroSim();
+
+  const handleStartDemo = () => {
+    selectLevel(1);
+    setGameState('level_briefing');
+  };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-[#0a0e27] to-slate-900 p-4">
@@ -26,7 +31,7 @@ export function Menu() {
 
       <div className="flex flex-col gap-4 w-full max-w-xs">
         <Button
-          onClick={() => setGameState('calibrating')}
+          onClick={handleStartDemo}
           className="w-full h-14 text-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 shadow-lg shadow-cyan-500/30 transition-all hover:shadow-cyan-500/50"
         >
           <Play className="mr-2" size={24} />
@@ -42,21 +47,14 @@ export function Menu() {
           Calibrate Hand Tracking
         </Button>
 
-        <Button
-          variant="ghost"
-          className="w-full h-12 text-slate-400 hover:text-white hover:bg-slate-800/50"
-        >
-          <Info className="mr-2" size={20} />
-          How to Play
-        </Button>
+        <div className="text-center mt-2">
+          <p className="text-xs text-slate-500 mb-2">Controls: W/A/S/D to move, Q/E to advance/retract</p>
+        </div>
       </div>
 
-      <div className="mt-16 text-center">
+      <div className="mt-12 text-center">
         <p className="text-xs text-slate-600">
           For educational purposes only. Not for clinical use.
-        </p>
-        <p className="text-xs text-slate-600 mt-1">
-          Requires webcam for hand tracking
         </p>
       </div>
     </div>
