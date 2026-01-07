@@ -10,6 +10,7 @@ import { GestureRecognizer, SurgicalInstrument, GestureType } from '@/engine/Ges
 
 export type GameState = 
   | 'menu'
+  | 'tutorial'
   | 'calibrating'
   | 'level_briefing'
   | 'playing'
@@ -102,6 +103,9 @@ export interface NeuroSimState {
   calibrationProgress: number;
   calibrationStepComplete: boolean;
   
+  tutorialStep: number;
+  tutorialSkipped: boolean;
+  
   metrics: MWCSMetrics;
   metricsSummary: MetricsSummary | null;
   
@@ -152,6 +156,12 @@ export interface NeuroSimState {
   stopCalibrationSampling: () => void;
   resetCalibrationStep: () => void;
   addCalibrationSampleFromLandmarks: (landmarks: any[]) => { complete: boolean; progress: number; stepComplete: boolean };
+  
+  startTutorial: () => void;
+  nextTutorialStep: () => void;
+  prevTutorialStep: () => void;
+  skipTutorial: () => void;
+  completeTutorial: () => void;
 }
 
 const INITIAL_LEVELS: LevelData[] = [
@@ -291,6 +301,9 @@ export const useNeuroSim = create<NeuroSimState>()(
     isCalibrationSampling: false,
     calibrationProgress: 0,
     calibrationStepComplete: false,
+    
+    tutorialStep: 0,
+    tutorialSkipped: false,
     
     metrics: new MWCSMetrics(),
     metricsSummary: null,
@@ -774,6 +787,18 @@ export const useNeuroSim = create<NeuroSimState>()(
       }
       
       return { complete: result.complete, progress, stepComplete };
+    },
+    
+    startTutorial: () => set({ gameState: 'tutorial', tutorialStep: 0 }),
+    
+    nextTutorialStep: () => set((state) => ({ tutorialStep: state.tutorialStep + 1 })),
+    
+    prevTutorialStep: () => set((state) => ({ tutorialStep: Math.max(0, state.tutorialStep - 1) })),
+    
+    skipTutorial: () => set({ tutorialSkipped: true, gameState: 'menu' }),
+    
+    completeTutorial: () => {
+      set({ tutorialSkipped: true, currentLevel: 1, gameState: 'level_briefing' });
     }
   }))
 );

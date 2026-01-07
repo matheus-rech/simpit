@@ -7,6 +7,7 @@ import { LevelBriefing } from '@/game/screens/LevelBriefing';
 import { GameScreen } from '@/game/screens/GameScreen';
 import { LevelComplete } from '@/game/screens/LevelComplete';
 import { GameOver } from '@/game/screens/GameOver';
+import { TutorialScreen } from '@/game/screens/TutorialScreen';
 import { audioService } from '@/services/audioService';
 import '@fontsource/inter';
 import './neuro-styles.css';
@@ -24,6 +25,8 @@ function App() {
     switch (gameState) {
       case 'menu':
         return <Menu />;
+      case 'tutorial':
+        return <TutorialScreen />;
       case 'calibrating':
         return <CalibrationWizard />;
       case 'level_briefing':
