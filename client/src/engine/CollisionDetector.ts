@@ -10,7 +10,12 @@ export type StructureType =
   | 'optic_nerve'
   | 'pituitary'
   | 'sphenoid_sinus'
-  | 'mucosa';
+  | 'mucosa'
+  | 'cn_iii'
+  | 'cn_iv'
+  | 'cn_vi'
+  | 'cavernous_sinus'
+  | 'dura';
 
 export type CollisionSeverity = 'none' | 'minor' | 'moderate' | 'severe' | 'fatal';
 
@@ -52,6 +57,12 @@ const LEVEL_ANATOMY: Record<number, AnatomicalStructure[]> = {
     { type: 'carotid_artery', position: new Vector3D(1, 0, -9), radius: 0.5, severity: 'fatal', isFatal: true },
     { type: 'optic_nerve', position: new Vector3D(-0.6, 0.5, -9.5), radius: 0.3, severity: 'severe', isFatal: false },
     { type: 'optic_nerve', position: new Vector3D(0.6, 0.5, -9.5), radius: 0.3, severity: 'severe', isFatal: false },
+    { type: 'cn_iii', position: new Vector3D(-0.85, 0.5, -9), radius: 0.25, severity: 'moderate', isFatal: false },
+    { type: 'cn_iii', position: new Vector3D(0.85, 0.5, -9), radius: 0.25, severity: 'moderate', isFatal: false },
+    { type: 'cn_vi', position: new Vector3D(-0.6, 0, -9.2), radius: 0.2, severity: 'severe', isFatal: false },
+    { type: 'cn_vi', position: new Vector3D(0.6, 0, -9.2), radius: 0.2, severity: 'severe', isFatal: false },
+    { type: 'cavernous_sinus', position: new Vector3D(-0.7, 0, -9.5), radius: 0.4, severity: 'moderate', isFatal: false },
+    { type: 'cavernous_sinus', position: new Vector3D(0.7, 0, -9.5), radius: 0.4, severity: 'moderate', isFatal: false },
   ],
   4: [
     { type: 'carotid_artery', position: new Vector3D(-0.9, 0, -8), radius: 0.6, severity: 'fatal', isFatal: true },
@@ -59,6 +70,15 @@ const LEVEL_ANATOMY: Record<number, AnatomicalStructure[]> = {
     { type: 'pituitary', position: new Vector3D(0, 0.2, -9), radius: 1.0, severity: 'none', isFatal: false },
     { type: 'optic_nerve', position: new Vector3D(-0.5, 0.6, -9), radius: 0.35, severity: 'severe', isFatal: false },
     { type: 'optic_nerve', position: new Vector3D(0.5, 0.6, -9), radius: 0.35, severity: 'severe', isFatal: false },
+    { type: 'cn_iii', position: new Vector3D(-0.85, 0.55, -9), radius: 0.25, severity: 'moderate', isFatal: false },
+    { type: 'cn_iii', position: new Vector3D(0.85, 0.55, -9), radius: 0.25, severity: 'moderate', isFatal: false },
+    { type: 'cn_iv', position: new Vector3D(-0.9, 0.3, -9.2), radius: 0.2, severity: 'moderate', isFatal: false },
+    { type: 'cn_iv', position: new Vector3D(0.9, 0.3, -9.2), radius: 0.2, severity: 'moderate', isFatal: false },
+    { type: 'cn_vi', position: new Vector3D(-0.65, 0, -9), radius: 0.22, severity: 'severe', isFatal: false },
+    { type: 'cn_vi', position: new Vector3D(0.65, 0, -9), radius: 0.22, severity: 'severe', isFatal: false },
+    { type: 'cavernous_sinus', position: new Vector3D(-0.7, 0.1, -9.5), radius: 0.45, severity: 'moderate', isFatal: false },
+    { type: 'cavernous_sinus', position: new Vector3D(0.7, 0.1, -9.5), radius: 0.45, severity: 'moderate', isFatal: false },
+    { type: 'dura', position: new Vector3D(0, -0.1, -10), radius: 0.8, severity: 'minor', isFatal: false },
   ],
   5: [
     { type: 'pituitary', position: new Vector3D(0, 0.2, -9), radius: 1.0, severity: 'none', isFatal: false },
@@ -170,6 +190,41 @@ export class CollisionDetector {
         moderate: 'Mucosal irritation',
         severe: 'Mucosal tear',
         fatal: 'Severe mucosal damage'
+      },
+      cn_iii: {
+        none: '',
+        minor: 'Near CN III (Oculomotor)',
+        moderate: 'CN III contact - risk of ptosis/diplopia',
+        severe: 'CN III INJURY - Eye movement affected',
+        fatal: 'Critical oculomotor damage'
+      },
+      cn_iv: {
+        none: '',
+        minor: 'Near CN IV (Trochlear)',
+        moderate: 'CN IV proximity warning',
+        severe: 'CN IV INJURY - Superior oblique affected',
+        fatal: 'Critical trochlear damage'
+      },
+      cn_vi: {
+        none: '',
+        minor: 'Near CN VI (Abducens)',
+        moderate: 'CN VI contact - lateral rectus at risk',
+        severe: 'CN VI INJURY - Lateral gaze palsy',
+        fatal: 'Critical abducens damage'
+      },
+      cavernous_sinus: {
+        none: '',
+        minor: 'Approaching cavernous sinus',
+        moderate: 'Cavernous sinus wall contact',
+        severe: 'Cavernous sinus venous bleeding',
+        fatal: 'Critical cavernous sinus injury'
+      },
+      dura: {
+        none: '',
+        minor: 'Dural contact',
+        moderate: 'Dural pressure',
+        severe: 'Dural tear - CSF leak risk',
+        fatal: 'Critical dural injury'
       }
     };
 

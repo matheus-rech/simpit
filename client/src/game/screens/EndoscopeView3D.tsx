@@ -386,6 +386,316 @@ function CavernousSinusLabel() {
   );
 }
 
+// Cranial Nerve III (Oculomotor) - Superior lateral wall of cavernous sinus
+function CranialNerveIII({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.85 : 0.85;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState, currentCollision } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  const isColliding = currentCollision?.structure === 'cn_iii';
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    if (isColliding) {
+      material.emissiveIntensity = 0.8 + Math.sin(clock.elapsedTime * 10) * 0.3;
+    } else if (isNearby) {
+      material.emissiveIntensity = 0.2 + Math.sin(clock.elapsedTime * 2) * 0.1;
+    } else {
+      material.emissiveIntensity = 0.1;
+    }
+  });
+  
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 1.2, 0.6, -8.5),
+      new THREE.Vector3(x, 0.55, -9),
+      new THREE.Vector3(x * 0.9, 0.5, -9.5),
+      new THREE.Vector3(x * 0.85, 0.45, -10),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 16, 0.04, 8, false);
+  }, [curve]);
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial 
+          color="#ffcc44"
+          emissive="#ffaa00"
+          emissiveIntensity={0.1}
+          roughness={0.7}
+        />
+      </mesh>
+      {isNearby && (
+        <pointLight position={[x, 0.5, -9]} color="#ffcc44" intensity={0.15} distance={0.6} />
+      )}
+    </group>
+  );
+}
+
+// Cranial Nerve IV (Trochlear) - Lateral wall below CN III
+function CranialNerveIV({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.9 : 0.9;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState, currentCollision } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  const isColliding = currentCollision?.structure === 'cn_iv';
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    if (isColliding) {
+      material.emissiveIntensity = 0.8 + Math.sin(clock.elapsedTime * 10) * 0.3;
+    } else if (isNearby) {
+      material.emissiveIntensity = 0.15 + Math.sin(clock.elapsedTime * 2) * 0.08;
+    } else {
+      material.emissiveIntensity = 0.05;
+    }
+  });
+  
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 1.15, 0.35, -8.8),
+      new THREE.Vector3(x, 0.3, -9.2),
+      new THREE.Vector3(x * 0.95, 0.25, -9.7),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 12, 0.025, 6, false);
+  }, [curve]);
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial 
+          color="#ffdd66"
+          emissive="#ffbb00"
+          emissiveIntensity={0.05}
+          roughness={0.75}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Cranial Nerve VI (Abducens) - CRITICAL: Runs through cavernous sinus medially near ICA
+function CranialNerveVI({ side }: { side: 'left' | 'right' }) {
+  const x = side === 'left' ? -0.75 : 0.75;
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { endoscopeState, currentCollision } = useNeuroSim();
+  
+  const isNearby = endoscopeState.insertionDepth > 8;
+  const isColliding = currentCollision?.structure === 'cn_vi';
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshStandardMaterial;
+    if (isColliding) {
+      material.emissiveIntensity = 1 + Math.sin(clock.elapsedTime * 12) * 0.5;
+    } else if (isNearby) {
+      material.emissiveIntensity = 0.25 + Math.sin(clock.elapsedTime * 2.5) * 0.15;
+    } else {
+      material.emissiveIntensity = 0.1;
+    }
+  });
+  
+  // CN VI runs more medially, vulnerable during medial wall resection
+  const curve = useMemo(() => {
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 0.8, -0.1, -8.5),
+      new THREE.Vector3(x * 0.7, 0, -9),
+      new THREE.Vector3(x * 0.65, 0.05, -9.5),
+      new THREE.Vector3(x * 0.6, 0.1, -10),
+    ]);
+  }, [x]);
+  
+  const geometry = useMemo(() => {
+    return new THREE.TubeGeometry(curve, 16, 0.035, 8, false);
+  }, [curve]);
+
+  return (
+    <group>
+      <mesh ref={meshRef} geometry={geometry}>
+        <meshStandardMaterial 
+          color="#ffee88"
+          emissive="#ff8800"
+          emissiveIntensity={0.1}
+          roughness={0.65}
+        />
+      </mesh>
+      {isNearby && (
+        <pointLight position={[x * 0.7, 0, -9.2]} color="#ffaa00" intensity={0.2} distance={0.5} />
+      )}
+    </group>
+  );
+}
+
+// Knosp Grade Tangent Lines - Visual guides showing ICA tangent planes
+function KnospTangentLines() {
+  const { endoscopeState } = useNeuroSim();
+  const isVisible = endoscopeState.insertionDepth > 7;
+  
+  if (!isVisible) return null;
+  
+  // Medial tangent line (Grade 0-1 boundary)
+  // Lateral tangent line (Grade 2-3 boundary)
+  const leftIcaX = -0.9;
+  const rightIcaX = 0.9;
+  
+  return (
+    <group>
+      {/* Left ICA tangent lines */}
+      <group position={[leftIcaX, 0, -9]}>
+        {/* Medial tangent (inner boundary) - Grade 0 */}
+        <mesh position={[0.25, 0, 0]} rotation={[0, 0, 0]}>
+          <planeGeometry args={[0.02, 2.5]} />
+          <meshBasicMaterial color="#00ff00" transparent opacity={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        {/* Lateral tangent (outer boundary) - Grade 3+ */}
+        <mesh position={[-0.25, 0, 0]} rotation={[0, 0, 0]}>
+          <planeGeometry args={[0.02, 2.5]} />
+          <meshBasicMaterial color="#ff0000" transparent opacity={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        {/* ICA cross-section indicator */}
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.18, 0.22, 16]} />
+          <meshBasicMaterial color="#ff3333" transparent opacity={0.4} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+      
+      {/* Right ICA tangent lines */}
+      <group position={[rightIcaX, 0, -9]}>
+        {/* Medial tangent (inner boundary) - Grade 0 */}
+        <mesh position={[-0.25, 0, 0]} rotation={[0, 0, 0]}>
+          <planeGeometry args={[0.02, 2.5]} />
+          <meshBasicMaterial color="#00ff00" transparent opacity={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        {/* Lateral tangent (outer boundary) - Grade 3+ */}
+        <mesh position={[0.25, 0, 0]} rotation={[0, 0, 0]}>
+          <planeGeometry args={[0.02, 2.5]} />
+          <meshBasicMaterial color="#ff0000" transparent opacity={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        {/* ICA cross-section indicator */}
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.18, 0.22, 16]} />
+          <meshBasicMaterial color="#ff3333" transparent opacity={0.4} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+// Sellar Floor with Dural Layers
+function SellarFloorDura() {
+  const { endoscopeState } = useNeuroSim();
+  const meshRef = useRef<THREE.Mesh>(null);
+  
+  const isNearby = endoscopeState.insertionDepth > 9;
+  
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return;
+    const material = meshRef.current.material as THREE.MeshPhysicalMaterial;
+    if (isNearby) {
+      material.sheenColor.setHSL(0.08, 0.4, 0.5 + Math.sin(clock.elapsedTime) * 0.05);
+    }
+  });
+  
+  return (
+    <group position={[0, -0.1, -10]}>
+      {/* Outer periosteal dura layer */}
+      <mesh position={[0, -0.15, 0]} ref={meshRef}>
+        <boxGeometry args={[1.6, 0.08, 1.8]} />
+        <meshPhysicalMaterial 
+          color="#ccbbaa"
+          roughness={0.85}
+          clearcoat={0.05}
+          sheen={0.2}
+          sheenColor="#ddccbb"
+        />
+      </mesh>
+      {/* Inner meningeal dura layer */}
+      <mesh position={[0, -0.05, 0]}>
+        <boxGeometry args={[1.5, 0.05, 1.7]} />
+        <meshPhysicalMaterial 
+          color="#eeddcc"
+          roughness={0.8}
+          transparent
+          opacity={0.9}
+          clearcoat={0.1}
+        />
+      </mesh>
+      {/* Sellar floor bone (thin) */}
+      <mesh position={[0, -0.25, 0]}>
+        <boxGeometry args={[1.4, 0.12, 1.5]} />
+        <meshStandardMaterial 
+          color="#f5efe6"
+          roughness={0.95}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Micro-Doppler Probe Visualization
+function MicroDopplerIndicator() {
+  const { endoscopeState } = useNeuroSim();
+  const sphereRef = useRef<THREE.Mesh>(null);
+  
+  // Calculate distance to nearest ICA
+  const leftIcaX = -0.9;
+  const rightIcaX = 0.9;
+  const icaZ = -9;
+  
+  const distToLeftIca = Math.sqrt(
+    Math.pow(endoscopeState.tipPosition.x - leftIcaX, 2) +
+    Math.pow(-endoscopeState.insertionDepth - icaZ, 2)
+  );
+  const distToRightIca = Math.sqrt(
+    Math.pow(endoscopeState.tipPosition.x - rightIcaX, 2) +
+    Math.pow(-endoscopeState.insertionDepth - icaZ, 2)
+  );
+  
+  const minDist = Math.min(distToLeftIca, distToRightIca);
+  const isActive = endoscopeState.insertionDepth > 7 && minDist < 2;
+  
+  // Pulse rate increases as we get closer to ICA
+  const pulseRate = isActive ? Math.max(1, 8 - minDist * 3) : 0;
+  
+  useFrame(({ clock }) => {
+    if (!sphereRef.current || !isActive) return;
+    const scale = 0.1 + Math.sin(clock.elapsedTime * pulseRate * Math.PI) * 0.03;
+    sphereRef.current.scale.setScalar(scale * 10);
+    
+    const material = sphereRef.current.material as THREE.MeshBasicMaterial;
+    const intensity = 0.5 + Math.sin(clock.elapsedTime * pulseRate * Math.PI) * 0.5;
+    material.opacity = intensity * 0.6;
+  });
+  
+  if (!isActive) return null;
+  
+  const nearestIcaX = distToLeftIca < distToRightIca ? leftIcaX : rightIcaX;
+  
+  return (
+    <group position={[nearestIcaX, 0, icaZ]}>
+      <mesh ref={sphereRef}>
+        <sphereGeometry args={[0.1, 12, 12]} />
+        <meshBasicMaterial 
+          color="#00ffff"
+          transparent
+          opacity={0.4}
+        />
+      </mesh>
+      <pointLight color="#00ffff" intensity={0.3 * (1 - minDist / 2)} distance={1.5} />
+    </group>
+  );
+}
+
 function SuperiorTurbinate({ side }: { side: 'left' | 'right' }) {
   const x = side === 'left' ? -0.4 : 0.4;
   
@@ -695,6 +1005,17 @@ function Scene() {
       <TumorMass />
       <CavernousSinusLabel />
       
+      <CranialNerveIII side="left" />
+      <CranialNerveIII side="right" />
+      <CranialNerveIV side="left" />
+      <CranialNerveIV side="right" />
+      <CranialNerveVI side="left" />
+      <CranialNerveVI side="right" />
+      
+      <KnospTangentLines />
+      <SellarFloorDura />
+      <MicroDopplerIndicator />
+      
       <BloodParticles />
       <Crosshair />
     </>
@@ -735,16 +1056,32 @@ const ANATOMICAL_ZONES: AnatomicalZone[] = [
     name: 'Sphenoid Sinus',
     depthRange: [7, 9],
     structures: ['Sellar Floor', 'Carotid Prominences', 'Optic Protuberances'],
-    clinicalPearl: 'DANGER: Identify carotid and optic prominences before drilling.',
+    clinicalPearl: 'DANGER: Use micro-Doppler to identify ICA. Knosp Grade 0-2 accessible.',
     dangerLevel: 'danger'
   },
   {
-    name: 'Sellar Region',
+    name: 'Cavernous Sinus Region',
     depthRange: [9, 12],
-    structures: ['Pituitary Fossa', 'Cavernous Sinus', 'Optic Chiasm'],
-    clinicalPearl: 'CRITICAL: Lateral = carotid, Superior = optic chiasm.',
+    structures: ['Medial CS Wall', 'CN III/IV/VI', 'ICA', 'Pituitary Adenoma'],
+    clinicalPearl: 'CRITICAL: CN VI most vulnerable. Knosp 3A resectable with caution. Gross Total Resection 53.8% for Grade 3-4.',
     dangerLevel: 'danger'
   }
+];
+
+interface KnospGrade {
+  grade: string;
+  description: string;
+  resectionRate: string;
+  color: string;
+}
+
+const KNOSP_GRADES: KnospGrade[] = [
+  { grade: '0', description: 'No cavernous sinus invasion', resectionRate: '90%+', color: '#22c55e' },
+  { grade: '1', description: 'Medial to medial ICA tangent', resectionRate: '85%', color: '#84cc16' },
+  { grade: '2', description: 'Between ICA tangents', resectionRate: '70%', color: '#eab308' },
+  { grade: '3A', description: 'Past lateral tangent (superior)', resectionRate: '53.8%', color: '#f97316' },
+  { grade: '3B', description: 'Past lateral tangent (inferior)', resectionRate: '40%', color: '#ef4444' },
+  { grade: '4', description: 'Encases ICA', resectionRate: '8.7%', color: '#dc2626' },
 ];
 
 function EducationalOverlay() {
@@ -800,6 +1137,127 @@ function DepthIndicator() {
   );
 }
 
+function NeuronavigationPanel() {
+  const { endoscopeState } = useNeuroSim();
+  const depth = endoscopeState.insertionDepth;
+  
+  if (depth < 7) return null;
+  
+  const tipPos = endoscopeState.tipPosition;
+  
+  const leftIca = { x: -0.9, y: 0, z: -9 };
+  const rightIca = { x: 0.9, y: 0, z: -9 };
+  
+  const distToLeftIca = Math.sqrt(
+    Math.pow(tipPos.x - leftIca.x, 2) + 
+    Math.pow(tipPos.y - leftIca.y, 2) + 
+    Math.pow(tipPos.z - leftIca.z, 2)
+  );
+  const distToRightIca = Math.sqrt(
+    Math.pow(tipPos.x - rightIca.x, 2) + 
+    Math.pow(tipPos.y - rightIca.y, 2) + 
+    Math.pow(tipPos.z - rightIca.z, 2)
+  );
+  const minIcaDist = Math.min(distToLeftIca, distToRightIca);
+  
+  const leftCnVi = { x: -0.65, y: 0, z: -9.2 };
+  const rightCnVi = { x: 0.65, y: 0, z: -9.2 };
+  
+  const distToLeftCnVi = Math.sqrt(
+    Math.pow(tipPos.x - leftCnVi.x, 2) + 
+    Math.pow(tipPos.y - leftCnVi.y, 2) + 
+    Math.pow(tipPos.z - leftCnVi.z, 2)
+  );
+  const distToRightCnVi = Math.sqrt(
+    Math.pow(tipPos.x - rightCnVi.x, 2) + 
+    Math.pow(tipPos.y - rightCnVi.y, 2) + 
+    Math.pow(tipPos.z - rightCnVi.z, 2)
+  );
+  const minCnViDist = Math.min(distToLeftCnVi, distToRightCnVi);
+  
+  const getDistColor = (dist: number, critical: number) => {
+    if (dist < critical * 0.5) return 'text-red-400';
+    if (dist < critical) return 'text-yellow-400';
+    return 'text-green-400';
+  };
+  
+  const formatDist = (dist: number) => (dist * 10).toFixed(1);
+  
+  return (
+    <div className="absolute top-16 right-4 bg-black/80 px-3 py-2 rounded border border-cyan-500/30">
+      <div className="text-cyan-400 text-xs font-semibold mb-2 border-b border-cyan-500/30 pb-1">
+        NEURONAVIGATION
+      </div>
+      <div className="space-y-1 text-xs font-mono">
+        <div className="flex justify-between gap-4">
+          <span className="text-red-300">ICA:</span>
+          <span className={getDistColor(minIcaDist, 0.5)}>{formatDist(minIcaDist)}mm</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-yellow-300">CN VI:</span>
+          <span className={getDistColor(minCnViDist, 0.3)}>{formatDist(minCnViDist)}mm</span>
+        </div>
+        <div className="flex justify-between gap-4 pt-1 border-t border-slate-600">
+          <span className="text-slate-400">Doppler:</span>
+          <span className={minIcaDist < 1.5 ? 'text-cyan-400 animate-pulse' : 'text-slate-500'}>
+            {minIcaDist < 1.5 ? '🔊 ACTIVE' : 'STANDBY'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KnospIndicator() {
+  const { endoscopeState, currentLevel } = useNeuroSim();
+  const depth = endoscopeState.insertionDepth;
+  
+  if (depth < 8 || currentLevel < 3) return null;
+  
+  const tipPos = endoscopeState.tipPosition;
+  const tipX = Math.abs(tipPos.x);
+  const tipY = tipPos.y;
+  
+  const icaX = 0.9;
+  const medialTangent = icaX - 0.25;
+  const lateralTangent = icaX + 0.25;
+  
+  let currentGrade: KnospGrade;
+  if (tipX < medialTangent * 0.5) {
+    currentGrade = KNOSP_GRADES[0];
+  } else if (tipX < medialTangent) {
+    currentGrade = KNOSP_GRADES[1];
+  } else if (tipX < icaX) {
+    currentGrade = KNOSP_GRADES[2];
+  } else if (tipX < lateralTangent) {
+    if (tipY > 0) {
+      currentGrade = KNOSP_GRADES[3];
+    } else {
+      currentGrade = KNOSP_GRADES[4];
+    }
+  } else {
+    currentGrade = KNOSP_GRADES[5];
+  }
+  
+  return (
+    <div className="absolute top-4 left-4 bg-black/80 px-3 py-2 rounded border border-slate-600">
+      <div className="text-xs text-slate-400 mb-1">KNOSP GRADE</div>
+      <div className="flex items-center gap-2">
+        <span 
+          className="text-2xl font-bold"
+          style={{ color: currentGrade.color }}
+        >
+          {currentGrade.grade}
+        </span>
+        <div className="text-xs">
+          <div className="text-slate-300">{currentGrade.description}</div>
+          <div className="text-cyan-400">GTR: {currentGrade.resectionRate}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const STRUCTURE_LEARNING: Record<string, { name: string; clinicalPearl: string }> = {
   inferior_turbinate: {
     name: 'Inferior Turbinate',
@@ -818,16 +1276,36 @@ const STRUCTURE_LEARNING: Record<string, { name: string; clinicalPearl: string }
     clinicalPearl: 'Natural opening ~1.5cm above choana. Your surgical gateway.'
   },
   carotid_artery: {
-    name: 'Internal Carotid Artery',
-    clinicalPearl: 'CRITICAL: Injury causes massive hemorrhage. Immediate packing required.'
+    name: 'Internal Carotid Artery (ICA)',
+    clinicalPearl: 'CRITICAL: Injury causes massive hemorrhage. Use micro-Doppler. 72.2% recurrence if CS invasion untreated.'
   },
   optic_nerve: {
-    name: 'Optic Nerve',
-    clinicalPearl: 'CRITICAL: Injury causes permanent vision loss. No recovery possible.'
+    name: 'Optic Nerve (CN II)',
+    clinicalPearl: 'CRITICAL: Injury causes permanent vision loss. Superior landmark in sphenoid.'
   },
   pituitary_fossa: {
     name: 'Pituitary Fossa',
     clinicalPearl: 'Target region. Identify tumor boundaries before resection.'
+  },
+  cn_iii: {
+    name: 'Oculomotor Nerve (CN III)',
+    clinicalPearl: 'Superior CS wall. Injury causes ptosis, dilated pupil, diplopia. Transient dysfunction 4.81%.'
+  },
+  cn_iv: {
+    name: 'Trochlear Nerve (CN IV)',
+    clinicalPearl: 'Lateral CS wall below CN III. Injury affects downward gaze.'
+  },
+  cn_vi: {
+    name: 'Abducens Nerve (CN VI)',
+    clinicalPearl: 'VULNERABLE: Runs medially in CS near ICA. Most at-risk during medial wall resection.'
+  },
+  cavernous_sinus: {
+    name: 'Cavernous Sinus Medial Wall',
+    clinicalPearl: 'Selective resection in Knosp ≤3A improves GTR. Use Doppler + neuronavigation.'
+  },
+  dura: {
+    name: 'Sellar Dura',
+    clinicalPearl: 'Two layers: periosteal and meningeal. CSF leak prevention essential.'
   }
 };
 
@@ -890,6 +1368,8 @@ export function EndoscopeView3D() {
       </Canvas>
       
       <DepthIndicator />
+      <NeuronavigationPanel />
+      <KnospIndicator />
       <CollisionWarning />
       <EducationalOverlay />
       

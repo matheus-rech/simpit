@@ -92,6 +92,14 @@ The EndoscopeView3D component renders anatomically accurate structures with real
 - Pituitary fossa (tumor location)
 - Sella turcica (bone structure)
 
+**Cavernous Sinus Region:**
+- CN III (Oculomotor) - Superior CS wall
+- CN IV (Trochlear) - Lateral CS wall below CN III
+- CN VI (Abducens) - MOST VULNERABLE, runs medially near ICA
+- Medial cavernous sinus wall
+- Dual-layer sellar dura (periosteal and meningeal)
+- Knosp tangent lines (medial/lateral ICA planes)
+
 ## AI Coaching System
 
 Real-time surgical guidance from "Dr. Sarah Chen" powered by OpenAI GPT-5:
@@ -108,6 +116,9 @@ API Endpoint: POST /api/coaching
 - **Danger Level Indicators:** Safe (green), Caution (yellow), Danger (red)
 - **Structure Labels:** Real anatomical terminology
 - **Clinical Pearls:** Practical surgical tips at each depth
+- **Knosp Grading:** Real-time tumor grade assessment with GTR rates (Grade 0: 90%+, Grade 3A: 53.8%, Grade 4: 8.7%)
+- **Neuronavigation Panel:** Live 3D distance to ICA and CN VI with color-coded warnings
+- **Micro-Doppler Simulation:** Audio/visual feedback when approaching ICA
 
 ## How to Play
 
@@ -128,8 +139,8 @@ API Endpoint: POST /api/coaching
 
 1. **Nasal Navigation** - Navigate through the nasal cavity
 2. **Sphenoidotomy** - Identify and open the sphenoid ostium
-3. **Tumor Resection** - Access and resect pituitary adenoma
-4. **Crisis Management** - Handle surgical complications
+3. **Medial Wall Resection** - Resect tumor invading cavernous sinus medial wall (Knosp ≤3A)
+4. **ICA Injury Management** - Handle carotid artery injury with packing/clip application
 5. **ICG Verification** - Verify complete tumor removal
 
 ### Objectives
@@ -153,6 +164,14 @@ Each level has specific objectives such as:
 
 ## Recent Changes
 
+- Added cranial nerve collision detection (CN III, CN IV, CN VI) with anatomically accurate positions
+- Implemented Knosp grading visualization (Grades 0-4) with real GTR statistics
+- Added neuronavigation panel showing real-time 3D distances to ICA and CN VI
+- Created cavernous sinus structures with medial wall visualization
+- Enhanced educational overlays with clinical data (72.2% recurrence, 94.69% remission rates)
+- Added sellar floor dura (dual layers: periosteal and meningeal)
+- Implemented micro-Doppler indicator activating near ICA
+- Updated Level 3 to "Medial Wall Resection" and Level 4 to "ICA Injury Management"
 - Replaced 2D canvas with 3D Three.js anatomical visualization
 - Implemented real OpenAI-powered surgical coaching (Dr. Sarah Chen)
 - Added educational overlays with clinical pearls per anatomical zone
