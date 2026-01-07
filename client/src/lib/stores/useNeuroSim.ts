@@ -95,6 +95,8 @@ export interface NeuroSimState {
   currentInstrument: SurgicalInstrument;
   currentGesture: GestureType;
   pinchStrength: number;
+  bloodOpacity: number;
+  isSuctionActive: boolean;
   
   isCalibrationSampling: boolean;
   calibrationProgress: number;
@@ -144,6 +146,7 @@ export interface NeuroSimState {
   
   updateGesture: (landmarks: any[]) => void;
   setInstrument: (instrument: SurgicalInstrument) => void;
+  updateSuction: () => void;
   
   startCalibrationSampling: () => void;
   stopCalibrationSampling: () => void;
@@ -282,6 +285,8 @@ export const useNeuroSim = create<NeuroSimState>()(
     currentInstrument: 'endoscope',
     currentGesture: 'none',
     pinchStrength: 0,
+    bloodOpacity: 0,
+    isSuctionActive: false,
     
     isCalibrationSampling: false,
     calibrationProgress: 0,
@@ -336,6 +341,8 @@ export const useNeuroSim = create<NeuroSimState>()(
         currentInstrument: 'endoscope',
         currentGesture: 'none',
         pinchStrength: 0,
+        bloodOpacity: 0,
+        isSuctionActive: false,
         isCalibrationSampling: false,
         calibrationProgress: 0,
         calibrationStepComplete: false,
@@ -659,8 +666,10 @@ export const useNeuroSim = create<NeuroSimState>()(
     stopReplay: () => set({ isReplaying: false, replayIndex: 0 }),
     setReplayIndex: (index) => set({ replayIndex: index }),
     
-    triggerIcaInjury: () => set({ icaInjuryActive: true }),
-    clearIcaInjury: () => set({ icaInjuryActive: false }),
+    triggerIcaInjury: () => {
+      set({ icaInjuryActive: true, bloodOpacity: 0.5 });
+    },
+    clearIcaInjury: () => set({ icaInjuryActive: false, bloodOpacity: 0 }),
     
     markDopplerUsed: () => {
       const { metrics } = get();
@@ -683,25 +692,52 @@ export const useNeuroSim = create<NeuroSimState>()(
     },
     
     updateGesture: (landmarks: any[]) => {
-      const { gestureRecognizer, currentInstrument } = get();
+      const { gestureRecognizer, currentInstrument, currentLevel } = get();
       const result = gestureRecognizer.recognize(landmarks);
       
-      if (result.instrument === 'doppler' && currentInstrument !== 'doppler') {
+      let instrument = result.instrument;
+      if (instrument === 'drill' && currentLevel !== 2) {
+        instrument = 'endoscope';
+      }
+      
+      if (instrument === 'doppler' && currentInstrument !== 'doppler') {
         get().markDopplerUsed();
       }
       
       set({
-        currentInstrument: result.instrument,
+        currentInstrument: instrument,
         currentGesture: result.gesture,
         pinchStrength: result.pinchStrength
       });
     },
     
     setInstrument: (instrument: SurgicalInstrument) => {
+      const { currentLevel } = get();
+      if (instrument === 'drill' && currentLevel !== 2) {
+        return;
+      }
       if (instrument === 'doppler') {
         get().markDopplerUsed();
       }
       set({ currentInstrument: instrument });
+    },
+    
+    updateSuction: () => {
+      const { currentInstrument, bloodOpacity, icaInjuryActive } = get();
+      const isSuctioning = currentInstrument === 'suction';
+      
+      let newOpacity = bloodOpacity;
+      
+      if (icaInjuryActive && !isSuctioning) {
+        newOpacity = Math.min(1, bloodOpacity + 0.02);
+      } else if (isSuctioning && bloodOpacity > 0) {
+        newOpacity = Math.max(0, bloodOpacity - 0.05);
+      }
+      
+      set({ 
+        isSuctionActive: isSuctioning,
+        bloodOpacity: newOpacity
+      });
     },
     
     startCalibrationSampling: () => {

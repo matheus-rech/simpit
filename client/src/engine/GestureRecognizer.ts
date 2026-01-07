@@ -6,7 +6,8 @@ export type SurgicalInstrument =
   | 'suction'
   | 'bipolar'
   | 'scissors'
-  | 'dissector';
+  | 'dissector'
+  | 'drill';
 
 export type GestureType = 
   | 'none'
@@ -258,6 +259,12 @@ export class GestureRecognizer {
         description: 'Blunt tissue separation',
         color: '#a29bfe',
         icon: '🔧'
+      },
+      drill: {
+        name: 'Bone Drill',
+        description: 'Controlled bone removal',
+        color: '#ff9f43',
+        icon: '🔩'
       }
     };
     

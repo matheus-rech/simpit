@@ -9,11 +9,12 @@ const INSTRUMENT_KEYS: Record<string, SurgicalInstrument> = {
   'f3': 'suction',
   'f4': 'bipolar',
   'f5': 'scissors',
-  'f6': 'dissector'
+  'f6': 'dissector',
+  'f7': 'drill'
 };
 
 export function KeyboardGameControls() {
-  const { gameState, updateEndoscope, setScopeAngle, setInstrument } = useNeuroSim();
+  const { gameState, currentLevel, updateEndoscope, setScopeAngle, setInstrument } = useNeuroSim();
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (gameState !== 'playing') return;
@@ -64,8 +65,12 @@ export function KeyboardGameControls() {
 
     const keyLower = e.key.toLowerCase();
     if (INSTRUMENT_KEYS[keyLower]) {
+      const instrument = INSTRUMENT_KEYS[keyLower];
+      if (instrument === 'drill' && currentLevel !== 2) {
+        return;
+      }
       e.preventDefault();
-      setInstrument(INSTRUMENT_KEYS[keyLower]);
+      setInstrument(instrument);
       return;
     }
 
@@ -86,7 +91,7 @@ export function KeyboardGameControls() {
     };
 
     updateEndoscope(handInput);
-  }, [gameState, updateEndoscope, setScopeAngle, setInstrument]);
+  }, [gameState, currentLevel, updateEndoscope, setScopeAngle, setInstrument]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -145,6 +150,10 @@ export function ControlsHelp() {
         <div className="flex justify-between">
           <span>Dissector</span>
           <span className="text-purple-400">F6</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Drill (L2)</span>
+          <span className="text-orange-400">F7</span>
         </div>
       </div>
     </div>

@@ -52,11 +52,18 @@ const INSTRUMENT_CONFIG: Record<SurgicalInstrument, {
     color: '#a29bfe',
     gesture: 'Pinch 🤏',
     description: 'Blunt dissection'
+  },
+  drill: {
+    name: 'Bone Drill',
+    icon: '🔩',
+    color: '#ff9f43',
+    gesture: 'F7 Key',
+    description: 'Bone removal (L2)'
   }
 };
 
 export function InstrumentIndicator() {
-  const { currentInstrument, currentGesture, pinchStrength } = useNeuroSim();
+  const { currentInstrument, currentGesture, pinchStrength, currentLevel } = useNeuroSim();
   
   const config = INSTRUMENT_CONFIG[currentInstrument];
   
@@ -125,7 +132,9 @@ export function InstrumentIndicator() {
       <div className="mt-3 pt-2 border-t border-slate-700">
         <div className="text-xs text-slate-500 mb-2">Quick Switch</div>
         <div className="flex gap-1 flex-wrap">
-          {Object.entries(INSTRUMENT_CONFIG).map(([key, val]) => (
+          {Object.entries(INSTRUMENT_CONFIG)
+            .filter(([key]) => key !== 'drill' || currentLevel === 2)
+            .map(([key, val]) => (
             <button
               key={key}
               onClick={() => useNeuroSim.getState().setInstrument(key as SurgicalInstrument)}

@@ -20,7 +20,8 @@ export function GameScreen() {
   const { 
     gameState, 
     pauseGame, 
-    updateTimer, 
+    updateTimer,
+    updateSuction,
     score, 
     endoscopeState,
     currentCollision,
@@ -37,9 +38,16 @@ export function GameScreen() {
     const timer = setInterval(() => {
       updateTimer();
     }, 1000);
+    
+    const suctionInterval = setInterval(() => {
+      updateSuction();
+    }, 50);
 
-    return () => clearInterval(timer);
-  }, [gameState, updateTimer]);
+    return () => {
+      clearInterval(timer);
+      clearInterval(suctionInterval);
+    };
+  }, [gameState, updateTimer, updateSuction]);
 
   useEffect(() => {
     if (gameState !== 'playing') return;

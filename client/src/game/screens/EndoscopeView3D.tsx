@@ -1541,6 +1541,55 @@ function CollisionWarning() {
   );
 }
 
+function BloodOverlay() {
+  const { bloodOpacity, isSuctionActive } = useNeuroSim();
+  
+  if (bloodOpacity <= 0) return null;
+  
+  return (
+    <div 
+      className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+      style={{
+        background: `radial-gradient(ellipse at center, transparent 20%, rgba(139, 0, 0, ${bloodOpacity * 0.8}) 80%)`,
+        opacity: bloodOpacity,
+      }}
+    >
+      {isSuctionActive && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-teal-500/80 px-3 py-1 rounded-full text-xs font-bold text-white animate-pulse">
+          SUCTIONING...
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ScopeAngleIndicator() {
+  const { scopeAngle } = useNeuroSim();
+  
+  const angles = [0, 30, 45, 70];
+  
+  return (
+    <div className="absolute top-4 right-4 glass-panel rounded-lg p-2">
+      <div className="text-xs text-slate-400 mb-1">Scope Angle</div>
+      <div className="flex gap-1">
+        {angles.map(angle => (
+          <div
+            key={angle}
+            className={`w-8 h-6 flex items-center justify-center text-xs font-bold rounded transition-all ${
+              scopeAngle === angle 
+                ? 'bg-cyan-500 text-white shadow-lg shadow-cyan-500/50' 
+                : 'bg-slate-700 text-slate-400'
+            }`}
+          >
+            {angle}°
+          </div>
+        ))}
+      </div>
+      <div className="text-xs text-slate-500 mt-1 text-center">Press 1-4</div>
+    </div>
+  );
+}
+
 export function EndoscopeView3D() {
   const { currentCollision } = useNeuroSim();
   
@@ -1580,6 +1629,8 @@ export function EndoscopeView3D() {
       <KnospIndicator />
       <CollisionWarning />
       <EducationalOverlay />
+      <BloodOverlay />
+      <ScopeAngleIndicator />
       
       <div className="absolute inset-0 pointer-events-none rounded-full border-[40px] border-black/80" 
         style={{ 
